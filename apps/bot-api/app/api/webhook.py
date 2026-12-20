@@ -3,6 +3,7 @@ from app.config import settings
 from app.whatsapp.parser import parse_webhook
 from app.whatsapp.security import verify_signature
 from app.services.router import handle_message
+from app.services.dedup import is_duplicate
 
 router = APIRouter()
 
@@ -23,5 +24,6 @@ async def receive(request: Request, background: BackgroundTasks):
         raise HTTPException(status_code=401)
     payload = await request.json()
     for msg in parse_webhook(payload):
-        background.add_task(handle_message, msg)
+        if not is_duplicate(msg.id):
+            background.add_task(handle_message, msg)
     return {"status": "ok"}  # reply fast; WhatsApp retries on slow responses

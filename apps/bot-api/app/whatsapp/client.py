@@ -1,9 +1,19 @@
+import logging
 import httpx
 from app.config import settings
 
+log = logging.getLogger("saathi.whatsapp")
 BASE = f"https://graph.facebook.com/{settings.graph_api_version}"
 
-async def send_text(to: str, body: str):
+# In dry-run mode, outgoing messages are stored here (useful for tests)
+OUTBOX: list[dict] = []
+
+async def send_text(to: str, body: str) -> dict:
+    if settings.dry_run:
+        OUTBOX.append({"to": to, "body": body})
+        log.warning("[DRY RUN] to=%s body=%s", to, body)
+        return {"dry_run": True}
+
     url = f"{BASE}/{settings.whatsapp_phone_number_id}/messages"
     headers = {"Authorization": f"Bearer {settings.whatsapp_token}"}
     data = {
@@ -11,6 +21,36 @@ async def send_text(to: str, body: str):
         "to": to,
         "type": "text",
         "text": {"body": body},
+    }
+    async with httpx.AsyncClient() as client:
+        r = await client.post(url, json=data, headers=headers)
+        r.raise_for_status()
+        return r.json()
+
+async def upload_media(audio_bytes: bytes, mime_type: str = "audio/ogg") -> str:
+    url = f"{BASE}/{settings.whatsapp_phone_number_id}/media"
+    headers = {"Authorization": f"Bearer {settings.whatsapp_token}"}
+    files = {"file": ("reply.ogg", audio_bytes, mime_type)}
+    data = {"messaging_product": "whatsapp", "type": mime_type}
+    async with httpx.AsyncClient() as client:
+        r = await client.post(url, headers=headers, data=data, files=files)
+        r.raise_for_status()
+        return r.json()["id"]
+
+async def send_audio(to: str, audio_bytes: bytes, mime_type: str = "audio/ogg") -> dict:
+    if settings.dry_run:
+        OUTBOX.append({"to": to, "type": "audio", "size": len(audio_bytes)})
+        log.warning("[DRY RUN] audio to=%s size=%d bytes", to, len(audio_bytes))
+        return {"dry_run": True}
+
+    media_id = await upload_media(audio_bytes, mime_type)
+    url = f"{BASE}/{settings.whatsapp_phone_number_id}/messages"
+    headers = {"Authorization": f"Bearer {settings.whatsapp_token}"}
+    data = {
+        "messaging_product": "whatsapp",
+        "to": to,
+        "type": "audio",
+        "audio": {"id": media_id},
     }
     async with httpx.AsyncClient() as client:
         r = await client.post(url, json=data, headers=headers)
