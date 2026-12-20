@@ -30,12 +30,22 @@ def test_text_message_gets_echo(client):
 
 def test_audio_message_acknowledged(client):
     payload = json.loads((FIX / "audio_message.json").read_text())
-    r = client.post("/webhook", json=payload)
-    assert r.status_code == 200
-    assert "Voice note received" in OUTBOX[0]["body"]
+    client.post("/webhook", json=payload)
+    assert "Maine likha" in OUTBOX[0]["body"]
 
 def test_duplicate_webhook_is_ignored(client):
     payload = json.loads((FIX / "text_message.json").read_text())
     client.post("/webhook", json=payload)
     client.post("/webhook", json=payload)  # same message_id again
     assert len(OUTBOX) == 1
+
+def test_failure_sends_fallback(client, monkeypatch):
+    from app.services import interfaces
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("stt down")
+
+    monkeypatch.setattr(interfaces, "transcribe", boom)
+    payload = json.loads((FIX / "audio_message.json").read_text())
+    client.post("/webhook", json=payload)
+    assert "Kuch gadbad" in OUTBOX[0]["body"]

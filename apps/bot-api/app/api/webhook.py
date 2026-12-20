@@ -24,6 +24,7 @@ async def receive(request: Request, background: BackgroundTasks):
         raise HTTPException(status_code=401)
     payload = await request.json()
     for msg in parse_webhook(payload):
-        if not is_duplicate(msg.id):
-            background.add_task(handle_message, msg)
+        if is_duplicate(msg.message_id):
+            continue
+        background.add_task(handle_message, msg)
     return {"status": "ok"}  # reply fast; WhatsApp retries on slow responses
