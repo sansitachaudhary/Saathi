@@ -1,0 +1,76 @@
+"""Hindi read-backs and follow-up questions, built in code (not by the model) so the
+numbers she hears are exactly the numbers we save. Style follows
+docs/conversation-flows/03-digital-khata.md: max 2 short sentences, one question."""
+from datetime import date as Date, timedelta
+from typing import Optional
+
+from saathi_ai.models import Extraction, ExtractedTransaction
+
+UNCLEAR = "आवाज़ साफ़ नहीं आई। एक बार फिर बोलिए?"
+SAVED = "लिख लिया। कल की बिक्री भी बताना।"
+
+
+def _num(x: float) -> str:
+    return str(int(x)) if float(x).is_integer() else f"{x:g}"
+
+
+def _day_word(iso: str, today: Date) -> str:
+    try:
+        d = Date.fromisoformat(iso)
+    except ValueError:
+        return ""
+    if d == today:
+        return "आज"
+    if d == today - timedelta(days=1):
+        return "कल"
+    return f"{d.day}/{d.month} को"
+
+
+def missing_question(tx: ExtractedTransaction) -> Optional[str]:
+    """The one question to ask if this entry can't be saved yet, else None."""
+    if tx.amount is not None:
+        return None
+    if tx.type == "sale":
+        if tx.quantity is not None and tx.unit_price is None:
+            return f"एक {tx.item_hi} कितने का बिका?"
+        return f"{tx.item_hi} कितने का बिका?"
+    return f"{tx.item_hi} कितने का लिया?"
+
+
+def _describe(tx: ExtractedTransaction, today: Date) -> str:
+    day = _day_word(tx.date, today)
+    lead = f"{day} " if day else ""
+    if tx.type == "sale":
+        qty = f"{_num(tx.quantity)} " if tx.quantity is not None else ""
+        s = f"{lead}{qty}{tx.item_hi} बिके"
+        if tx.quantity is not None and tx.unit_price is not None:
+            s += f", {_num(tx.unit_price)} रुपये का एक"
+        if tx.amount is not None:
+            s += f", कुल {_num(tx.amount)} रुपये"
+        return s
+    qty = f" {_num(tx.quantity)} {tx.unit or ''}".rstrip() if tx.quantity is not None else ""
+    amount = f", खर्च {_num(tx.amount)} रुपये" if tx.amount is not None else ""
+    return f"{lead}{tx.item_hi}{qty}{amount}".strip()
+
+
+def readback(extraction: Extraction, today: Optional[Date] = None) -> str:
+    """What Saathi says back. Asks for a missing price first; otherwise reads every entry back."""
+    today = today or Date.today()
+    txs = extraction.transactions
+    if not txs:
+        return UNCLEAR
+    for tx in txs:
+        q = missing_question(tx)
+        if q:
+            return q
+    body = " और ".join(_describe(tx, today) for tx in txs)
+    return f"मैंने लिखा: {body}। क्या ये सही है?"
+
+
+def readback_roman(extraction: Extraction) -> str:
+    """Short Roman-script version for logs and the bot's existing tests."""
+    return "; ".join(
+        f"{t.type} {_num(t.quantity) if t.quantity is not None else ''} {t.item} "
+        f"{'₹' + _num(t.amount) if t.amount is not None else ''}".replace("  ", " ").strip()
+        for t in extraction.transactions
+    )
