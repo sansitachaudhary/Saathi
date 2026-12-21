@@ -1,5 +1,6 @@
-.env
-.venv/
+# Python generated files
+*.egg-info/
 __pycache__/
 *.pyc
+.venv/
 .pytest_cache/

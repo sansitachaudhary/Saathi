@@ -1,0 +1,56 @@
+
+# Source: Central Board of Indirect Taxes and Customs
+# Threshold reference: CBIC GST Update, June 2019
+# Current thresholds and exemptions require verification.
+
+id: gst
+name: Goods and Services Tax Registration
+category: registration
+
+summary_simple: >
+  GST registration gives a business a tax
+  identification number. Some businesses must
+  register depending on their turnover and activities.
+
+eligibility:
+  - "Registration requirements depend on aggregate annual turnover."
+  - "General goods turnover threshold may be Rs. 40 lakh, subject to applicable conditions."
+  - "General services turnover threshold is Rs. 20 lakh, subject to applicable conditions."
+  - "Lower thresholds apply in certain states and union territories."
+  - "Certain businesses require compulsory registration irrespective of turnover, subject to exemptions."
+  - "Eligible businesses may apply for voluntary registration."
+
+documents_required:
+  - "PAN of the applicant or business."
+  - "Proof of business constitution, where applicable."
+  - "Photograph of the applicant or relevant persons."
+  - "Proof of principal place of business."
+  - "Authorized signatory details, where applicable."
+  - "Additional documents depending on business type."
+
+benefits:
+  - "Goods and Services Tax Identification Number (GSTIN)."
+  - "Official GST registration certificate."
+  - "Ability to collect GST as permitted by law."
+  - "Eligibility to claim input tax credit subject to applicable conditions."
+  - "Compliance with applicable GST registration requirements."
+
+steps:
+  - "Visit the official GST portal at https://www.gst.gov.in/."
+  - "Open the new registration section."
+  - "Enter the required PAN and contact details."
+  - "Complete the applicable verification process."
+  - "Complete the registration application."
+  - "Upload the required supporting documents."
+  - "Submit the application using the applicable authentication method."
+  - "Track the application status."
+  - "Obtain GSTIN and registration certificate after approval."
+
+source:
+  url: "https://cbic-gst.gov.in/pdf/01062019-GST-An-Update.pdf"
+  accessed_on: "2026-12-21"
+  verified_by: null
+  proof_file: "data/sources/gst-2026-12-21-thresholds.pdf"
+
+status: draft
+last_reviewed: null

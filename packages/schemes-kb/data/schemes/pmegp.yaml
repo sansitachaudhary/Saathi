@@ -1,0 +1,72 @@
+
+# Source: Revised PMEGP Guidelines, 07 December 2023
+# Scope: New enterprises only
+# Guideline period: 2021-22 to 2025-26
+# Current applicability requires confirmation.
+
+id: pmegp
+name: Prime Minister's Employment Generation Programme
+category: subsidy
+
+summary_simple: >
+  PMEGP helps eligible adults start a small business.
+  It offers government support linked to a bank loan.
+
+# Sections 4.1 and 9
+eligibility:
+  - "Applicant must be above 18 years of age."
+  - "There is no income ceiling."
+  - "The project must be a new eligible micro-enterprise."
+  - "Projects without capital expenditure are not eligible."
+  - "Existing units are not eligible under the new-unit component."
+  - "Units that have already received government subsidy are excluded from the new-unit component."
+  - "Class VIII pass qualification is required for manufacturing projects above Rs. 10 lakh."
+  - "Class VIII pass qualification is required for business or service projects above Rs. 5 lakh."
+  - "Only one person per family, including self and spouse, can receive assistance for setting up a project."
+  - "The business activity must comply with the scheme's restrictions and negative list."
+  - "Udyam Registration is mandatory before physical verification and subsidy adjustment."
+
+# Sections 11.5 and 11.6
+documents_required:
+  - "Photo"
+  - "Aadhaar number or permitted alternative identification"
+  - "Caste Certificate (where applicable)"
+  - "Special Category Certificate (where applicable)"
+  - "Rural Area certificate (where applicable)"
+  - "Project Report"
+  - "Education/ EDP/Skill Development training certificate (where applicable)"
+
+# Sections 3.2 and 11.20
+benefits:
+  - "Maximum subsidy-eligible manufacturing project cost: Rs. 50 lakhs."
+  - "Maximum subsidy-eligible business/service project cost: Rs. 20 lakhs."
+  - "General category beneficiary contribution: 10% of project cost."
+  - "Special category beneficiary contribution: 5% of project cost."
+  - "General category urban subsidy: 15%."
+  - "General category rural subsidy: 25%."
+  - "Special category urban subsidy: 25%."
+  - "Special category rural subsidy: 35%."
+  - "The subsidy has a three-year lock-in period."
+
+# Section 11
+steps:
+  - "Visit the official PMEGP portal."
+  - "Select the application form for new enterprises."
+  - "Complete the application form."
+  - "Upload the applicable documents."
+  - "Submit the application."
+  - "Save the application ID."
+  - "Track the application status."
+  - "Wait for the bank's credit decision."
+  - "Complete EDP training if required."
+  - "Deposit the required own contribution after approval."
+  - "Complete Udyam Registration before physical verification and subsidy adjustment."
+
+source:
+  url: "https://msme.gov.in/offerings/schemes-and-services/details/prime-minister-employment-generation-programme-and-other-credit-support-schemes-1-MDMzETMtQWa"
+  accessed_on: "2026-12-21"
+  verified_by: null
+  proof_file: "data/sources/pmegp-2026-12-21.pdf"
+
+status: draft
+last_reviewed: null

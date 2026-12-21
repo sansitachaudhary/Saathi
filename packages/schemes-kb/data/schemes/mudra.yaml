@@ -1,0 +1,54 @@
+
+# Primary source: Department of Financial Services
+# Supplementary source: https://www.mudra.org.in/
+# FAQ: https://www.mudra.org.in/FAQ
+
+id: mudra
+name: Pradhan Mantri MUDRA Yojana
+category: loan
+
+summary_simple: >
+  MUDRA helps small businesses get loans
+  through participating lending institutions.
+  The loan amount depends on the business needs
+  and applicable loan category.
+
+eligibility:
+  - "Non-corporate micro and small businesses."
+  - "Income-generating manufacturing activities."
+  - "Service sector and retail businesses."
+  - "Eligible agriculture-allied activities such as dairy, poultry and beekeeping."
+  - "Businesses operating in rural or urban areas."
+  - "Eligible proprietorship and partnership businesses."
+  - "Tarun Plus requires successful repayment of a previous Tarun loan."
+
+# Detailed document requirements are pending
+# confirmation from official borrower guidance.
+documents_required: []
+
+benefits:
+  - "Shishu: loans up to Rs. 50,000."
+  - "Kishor: loans above Rs. 50,000 and up to Rs. 5 lakh."
+  - "Tarun: loans above Rs. 5 lakh and up to Rs. 10 lakh."
+  - "Tarun Plus: loans above Rs. 10 lakh and up to Rs. 20 lakh for qualifying previous Tarun borrowers."
+  - "Collateral-free credit under PMMY."
+  - "Support for term loan requirements."
+  - "Support for working capital requirements."
+  - "Credit available through participating banks, RRBs, small finance banks, NBFCs and MFIs."
+
+steps:
+  - "Identify the applicable MUDRA loan category."
+  - "Consult a participating lending institution."
+  - "Confirm eligibility and document requirements."
+  - "Confirm applicable interest rates and repayment conditions."
+  - "Follow the lender's official application process."
+  - "Wait for the lender's assessment and decision."
+
+source:
+  url: "https://www.financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy"
+  accessed_on: "2026-12-21"
+  verified_by: null
+  proof_file: "data/sources/mudra-2026-12-21.pdf"
+
+status: draft
+last_reviewed: null
