@@ -2,7 +2,8 @@ import logging
 
 from app.schemas.messages import IncomingMessage
 from app.services import interfaces as ai
-from app.whatsapp.client import send_text
+from app.config import settings
+from app.whatsapp.client import send_audio, send_text
 from app.whatsapp.media import download_media
 
 log = logging.getLogger("saathi.router")
@@ -14,7 +15,7 @@ async def handle_message(msg: IncomingMessage) -> None:
     """Entry point for every incoming WhatsApp message.
 
     Other roles plug in here:
-      - Role 2: ai.transcribe, ai.extract_transaction, ai.synthesize
+      - Role 2: ai.transcribe, ai.understand, ai.synthesize
       - Role 3: ai.add_transaction
       - Role 4: scheme and mentor flows (new branches below)
     """
@@ -36,21 +37,48 @@ async def handle_message(msg: IncomingMessage) -> None:
 
 
 async def _handle_text(msg: IncomingMessage) -> None:
-    # TODO (role 2): run extract_transaction on text too, not only voice notes
-    await send_text(msg.wa_id, f"Echo: {msg.text}")
+    await _handle_founder_words(msg, msg.text or "")
 
 
 async def _handle_audio(msg: IncomingMessage) -> None:
     audio_bytes, mime = await download_media(msg.media_id)
-    text = await ai.transcribe(audio_bytes, mime)
-    tx = await ai.extract_transaction(text, founder_id=msg.wa_id)
-    await ai.add_transaction(tx)
+    try:
+        text = await ai.transcribe(audio_bytes, mime)
+    except ai.NoSpeech:
+        await _reply(msg, ai.UNCLEAR_REPLY)
+        return
+    await _handle_founder_words(msg, text)
 
-    reply = f"Maine likha: {tx.type} {tx.quantity} {tx.item}. Sahi hai?"
-    await send_text(msg.wa_id, reply)
-    # TODO (role 2): reply as a voice note
-    #   audio_reply = await ai.synthesize(reply)
-    #   await send_audio(msg.wa_id, audio_reply)
+
+async def _handle_founder_words(msg: IncomingMessage, text: str) -> None:
+    """Shared path for typed and spoken messages."""
+    # TODO: pass the last read-back sent to this founder (needs per-founder state, Role 3)
+    # so "haan" / "nahi, 14" can be resolved against it.
+    u = await ai.understand(text, founder_id=msg.wa_id)
+
+    if u.intent in ("transaction", "confirm_no") and u.transactions:
+        # TODO (role 3): flow 03 says save only after she confirms. Until there is a
+        # pending-entry store, complete entries are saved straight away.
+        if u.complete:
+            for tx in u.transactions:
+                await ai.add_transaction(tx)
+        await _reply(msg, u.reply)
+    elif u.intent == "confirm_yes":
+        await _reply(msg, "लिख लिया। कल की बिक्री भी बताना।")
+    else:
+        # TODO (role 4): route "question" to scheme flow 04, "handoff" to mentor flow 05.
+        await _reply(msg, u.reply or "ठीक है। आज की बिक्री या खर्च बताइए।")
+
+
+async def _reply(msg: IncomingMessage, text: str) -> None:
+    await send_text(msg.wa_id, text)
+    if settings.voice_replies:
+        try:
+            audio, mime = await ai.synthesize(text)
+            await send_audio(msg.wa_id, audio, mime)
+        except Exception:
+            # The text already went out; a failed voice copy shouldn't trigger the fallback.
+            log.exception("Voice reply failed for %s", msg.wa_id)
 
 
 async def _handle_image(msg: IncomingMessage) -> None:

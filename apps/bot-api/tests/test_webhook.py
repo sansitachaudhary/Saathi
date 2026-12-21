@@ -21,12 +21,31 @@ def test_verify_handshake_wrong_token(client):
     })
     assert r.status_code == 403
 
-def test_text_message_gets_echo(client):
+def test_text_message_gets_readback(client):
     payload = json.loads((FIX / "text_message.json").read_text())
     r = client.post("/webhook", json=payload)
     assert r.status_code == 200
     assert OUTBOX[0]["to"] == "919999999999"
-    assert "aaj 40 packet bike" in OUTBOX[0]["body"]
+    assert "Maine likha" in OUTBOX[0]["body"]
+
+def test_voice_reply_sent_when_enabled(client, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "voice_replies", True)
+    payload = json.loads((FIX / "audio_message.json").read_text())
+    client.post("/webhook", json=payload)
+    assert "Maine likha" in OUTBOX[0]["body"]
+    assert OUTBOX[1]["type"] == "audio"
+
+def test_silent_voice_note_asks_again(client, monkeypatch):
+    from app.services import interfaces
+
+    async def silent(*args, **kwargs):
+        raise interfaces.NoSpeech()
+
+    monkeypatch.setattr(interfaces, "transcribe", silent)
+    payload = json.loads((FIX / "audio_message.json").read_text())
+    client.post("/webhook", json=payload)
+    assert OUTBOX[0]["body"] == interfaces.UNCLEAR_REPLY
 
 def test_audio_message_acknowledged(client):
     payload = json.loads((FIX / "audio_message.json").read_text())

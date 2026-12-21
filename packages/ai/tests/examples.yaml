@@ -1,0 +1,67 @@
+# Golden phrases for the Digital Khata extractor (flow 03 asks for at least 10).
+# today for every case: 2026-12-21. Only the fields listed are checked; others may be anything.
+# Run against the real model with:  python -m pytest -m live -v
+- text: "aaj 40 packet bike"
+  intent: transaction
+  needs_clarification: true        # no price
+  transactions:
+    - {type: sale, item: packet, quantity: 40, amount: null, date: "2026-12-21"}
+
+- text: "aaj 40 packet bike, 10 rupaye ka ek"
+  intent: transaction
+  transactions:
+    - {type: sale, item: packet, quantity: 40, unit_price: 10, amount: 400, date: "2026-12-21"}
+
+- text: "आटा 500 का लिया"
+  intent: transaction
+  transactions:
+    - {type: expense, item: atta, amount: 500, date: "2026-12-21"}
+
+- text: "kal 25 packet beche 12 wala"
+  intent: transaction
+  transactions:
+    - {type: sale, item: packet, quantity: 25, unit_price: 12, amount: 300, date: "2026-12-20"}
+
+- text: "das kilo urad dal liya 1200 rupaye ka aur gas cylinder bhara 900"
+  intent: transaction
+  transactions:
+    - {type: expense, item: urad dal, quantity: 10, amount: 1200}
+    - {type: expense, amount: 900}
+
+- text: "aaj 30 packet bike 10 ka ek aur 2 kilo masala liya 300 ka"
+  intent: transaction
+  transactions:
+    - {type: sale, quantity: 30, unit_price: 10, amount: 300}
+    - {type: expense, quantity: 2, amount: 300}
+
+- text: "dedh sau ka plastic liya packing ke liye"
+  intent: transaction
+  transactions:
+    - {type: expense, amount: 150}
+
+- text: "haan sahi hai"
+  intent: confirm_yes
+  transactions: []
+
+- text: "nahi, 14 packet"
+  last_readback: "मैंने लिखा: आज 40 पैकेट बिके। क्या ये सही है?"
+  intent: confirm_no
+  transactions:
+    - {type: sale, item: packet, quantity: 14}
+
+- text: "mujhe kisi se baat karni hai"
+  intent: handoff
+  transactions: []
+
+- text: "mudra loan kaise milega?"
+  intent: question
+  transactions: []
+
+- text: "namaste didi"
+  intent: other
+  transactions: []
+
+- text: "dukaan ka kiraya diya 2000"
+  intent: transaction
+  transactions:
+    - {type: expense, amount: 2000}
