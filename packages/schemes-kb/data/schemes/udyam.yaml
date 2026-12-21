@@ -1,0 +1,51 @@
+# Source: Official Udyam Registration Portal
+# Revised MSME classification effective 01 April 2025
+
+id: udyam
+name: Udyam Registration
+category: registration
+
+summary_simple: >
+  Udyam is a free government registration for
+  micro, small and medium businesses.
+  It gives your business an official MSME registration certificate.
+
+eligibility:
+  - "Micro enterprise: investment up to Rs. 2.5 crore and turnover up to Rs. 10 crore."
+  - "Small enterprise: investment up to Rs. 25 crore and turnover up to Rs. 100 crore."
+  - "Medium enterprise: investment up to Rs. 125 crore and turnover up to Rs. 500 crore."
+  - "Only one Udyam Registration is permitted per enterprise."
+  - "Multiple manufacturing and service activities may be included in one registration."
+  - "Enterprises with older EM-II or UAM registrations must re-register under Udyam."
+
+documents_required:
+  - "Aadhaar number."
+  - "PAN."
+  - "GSTIN, where applicable under GST law."
+  - "No supporting documents or proof need to be uploaded."
+
+benefits:
+  - "Free registration with no registration fees."
+  - "Permanent Udyam Registration Number."
+  - "Online MSME registration certificate."
+  - "Dynamic QR code on the registration certificate."
+  - "No renewal of registration required."
+  - "Paperless registration based on self-declaration."
+  - "Registration assistance through CHAMPIONS Control Rooms and District Industries Centres."
+
+steps:
+  - "Visit the official Udyam Registration portal."
+  - "Select the appropriate registration option."
+  - "Provide the required Aadhaar and applicable PAN and GSTIN information."
+  - "Complete the online self-declaration process."
+  - "Complete the registration."
+  - "Obtain the permanent registration number and online certificate."
+
+source:
+  url: "https://udyamregistration.gov.in/"
+  accessed_on: "2026-12-21"
+  verified_by: null
+  proof_file: "data/sources/udyam-2026-12-21.pdf"
+
+status: draft
+last_reviewed: null

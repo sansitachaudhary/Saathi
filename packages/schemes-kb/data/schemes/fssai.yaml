@@ -1,0 +1,58 @@
+
+# Source: Food Safety and Standards Authority of India
+# Revised turnover thresholds effective 01 April 2026
+# Business-specific requirements need peer verification.
+
+id: fssai
+name: FSSAI Registration and Licensing
+category: registration
+
+summary_simple: >
+  Food businesses need the applicable FSSAI
+  registration or licence to operate legally.
+  The required category depends on business
+  activities, turnover and other applicable criteria.
+
+eligibility:
+  - "Applicable to food business operators in India."
+  - "Registration: annual turnover up to Rs. 1.5 crore under the general turnover criteria."
+  - "State Licence: annual turnover above Rs. 1.5 crore and up to Rs. 50 crore under the general turnover criteria."
+  - "Central Licence: annual turnover above Rs. 50 crore under the general turnover criteria."
+  - "Special licensing criteria may apply depending on business activities."
+  - "Qualifying registered street food vendors may receive deemed registration under applicable rules."
+
+# Indicative documents; exact requirements depend
+# on the business and registration category.
+documents_required:
+  - "Applicant identity proof."
+  - "Applicant photograph, where required."
+  - "Business address proof."
+  - "Details of food business activities."
+  - "Additional category-specific documents, where applicable."
+
+benefits:
+  - "Official food business registration or licence."
+  - "Unique FSSAI registration or licence number."
+  - "Compliance with applicable food business licensing requirements."
+  - "Perpetual validity subject to applicable conditions and continued compliance."
+  - "Supports consumer confidence in registered food businesses."
+
+steps:
+  - "Visit the official FoSCoS portal at https://foscos.fssai.gov.in/."
+  - "Identify the applicable registration or licence category."
+  - "Select the relevant food business activity."
+  - "Complete the required application."
+  - "Provide the applicable supporting documents."
+  - "Pay the applicable fees."
+  - "Submit the application."
+  - "Track the application status."
+  - "Obtain the registration or licence after approval."
+
+source:
+  url: "https://www.fssai.gov.in/"
+  accessed_on: "2026-12-21"
+  verified_by: null
+  proof_file: "data/sources/fssai-2026-12-21.pdf"
+
+status: draft
+last_reviewed: null
