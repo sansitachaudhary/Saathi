@@ -1,4 +1,17 @@
-# Python generated files
-*.egg-info/
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environment
+venv/
+.venv/
+
+# Python cache
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Generated files
+*.pdf
+.DS_Store
