@@ -15,3 +15,8 @@ __pycache__/
 # Generated files
 *.pdf
 .DS_Store
+.venv/
+.pytest_cache/
+# Local development files
+.venv311/
+.idea/
