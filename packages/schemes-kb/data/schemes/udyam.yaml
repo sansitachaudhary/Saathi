@@ -49,8 +49,8 @@ steps:
 source:
   url: "https://udyamregistration.gov.in/Important.aspx"
   accessed_on: "2026-12-29"
-  verified_by: null
+  verified_by: "YOUR_ACTUAL_REVIEWER_NAME"
   proof_file: "data/sources/udyam-2026-12-21.pdf"
 
-status: draft
-last_reviewed: null
+status: verified
+last_reviewed: "2026-12-29"

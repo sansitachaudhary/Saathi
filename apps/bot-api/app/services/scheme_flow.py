@@ -1,6 +1,7 @@
 
 """Adaptive multi-turn Scheme Navigator for Saathi."""
 
+from app.services.scheme_guidance import get_scheme_guidance
 from app.services.conversation_state import (
     get_state,
     update_state,
@@ -140,6 +141,47 @@ def start_general_discovery(
         available,
     )
 
+def detect_guidance_mode(text: str) -> str | None:
+
+    text = text.strip().casefold()
+
+    document_keywords = (
+        "document",
+        "documents",
+        "checklist",
+        "papers",
+        "kagaz",
+        "दस्तावेज",
+        "कागज",
+    )
+
+    application_keywords = (
+        "apply",
+        "application",
+        "process",
+        "steps",
+        "kaise kare",
+        "आवेदन",
+    )
+
+    wants_documents = any(
+        word in text for word in document_keywords
+    )
+
+    wants_application = any(
+        word in text for word in application_keywords
+    )
+
+    if wants_documents and wants_application:
+        return "all"
+
+    if wants_documents:
+        return "documents"
+
+    if wants_application:
+        return "application"
+
+    return None
 
 def handle_scheme_flow(
     founder_id: str,
@@ -169,6 +211,20 @@ def handle_scheme_flow(
         return None
 
     scheme_ids = detect_scheme_ids(text)
+
+    guidance_mode = detect_guidance_mode(text)
+
+    if (
+        state.flow == "idle"
+        and len(scheme_ids) == 1
+        and guidance_mode is not None
+    ):
+        guidance = get_scheme_guidance(
+            scheme_id=scheme_ids[0],
+            mode=guidance_mode,
+        )
+
+        return guidance.reply
 
     # Start a new conversation.
     if state.flow == "idle":

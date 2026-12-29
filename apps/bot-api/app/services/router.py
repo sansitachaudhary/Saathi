@@ -4,7 +4,14 @@ import logging
 from app.schemas.messages import IncomingMessage
 from app.services import interfaces as ai
 from app.config import settings
+
 from app.services.scheme_flow import handle_scheme_flow
+from app.services.mentor_flow import (
+    handle_mentor_flow,
+    start_mentor_flow,
+)
+from app.services.conversation_state import get_state
+
 from app.whatsapp.client import send_audio, send_text
 from app.whatsapp.media import download_media
 
@@ -36,11 +43,7 @@ async def handle_message(msg: IncomingMessage) -> None:
             )
 
     except Exception:
-        log.exception(
-            "Failed to handle message %s from %s",
-            msg.message_id,
-            msg.wa_id,
-        )
+        log.exception("Failed to handle incoming message")
 
         try:
             await send_text(
@@ -49,13 +52,12 @@ async def handle_message(msg: IncomingMessage) -> None:
             )
 
         except Exception:
-            log.exception(
-                "Failed to send fallback reply to %s",
-                msg.wa_id,
-            )
+            log.exception("Failed to send fallback reply")
 
 
 async def _handle_text(msg: IncomingMessage) -> None:
+    """Handle incoming text messages."""
+
     await _handle_founder_words(
         msg,
         msg.text or "",
@@ -63,6 +65,8 @@ async def _handle_text(msg: IncomingMessage) -> None:
 
 
 async def _handle_audio(msg: IncomingMessage) -> None:
+    """Transcribe voice notes and process their content."""
+
     audio_bytes, mime = await download_media(
         msg.media_id
     )
@@ -86,7 +90,32 @@ async def _handle_founder_words(
 ) -> None:
     """Shared path for typed and spoken messages."""
 
+    # ----------------------------------------
+    # Role 4: Mentor Handoff
+    # ----------------------------------------
+
+    mentor_result = handle_mentor_flow(
+        founder_id=msg.wa_id,
+        text=text,
+    )
+
+    if mentor_result is not None:
+
+        # TODO: Connect completed consent to authenticated
+        # founder lookup and database handoff creation.
+        # Never confirm submission before storage succeeds.
+
+        await _reply(
+            msg,
+            mentor_result.reply,
+        )
+
+        return
+
+    # ----------------------------------------
     # Role 4: Scheme Navigator
+    # ----------------------------------------
+
     scheme_reply = handle_scheme_flow(
         founder_id=msg.wa_id,
         text=text,
@@ -96,18 +125,51 @@ async def _handle_founder_words(
         await _reply(msg, scheme_reply)
         return
 
+    # ----------------------------------------
     # Role 2: AI understanding
+    # ----------------------------------------
+
     u = await ai.understand(
         text,
         founder_id=msg.wa_id,
     )
 
+    # AI-detected mentor request
+
+    if u.intent == "handoff":
+
+        state = get_state(msg.wa_id)
+
+        if state.flow != "idle":
+            await _reply(
+                msg,
+                "Pehle current conversation complete "
+                "karein ya cancel likhein.",
+            )
+            return
+
+        mentor_result = start_mentor_flow(
+            msg.wa_id
+        )
+
+        await _reply(
+            msg,
+            mentor_result.reply,
+        )
+
+        return
+
+    # ----------------------------------------
     # Role 3: Transaction handling
+    # ----------------------------------------
+
     # TODO: Require confirmation before saving entries.
+
     if (
         u.intent in ("transaction", "confirm_no")
         and u.transactions
     ):
+
         if u.complete:
             for tx in u.transactions:
                 await ai.add_transaction(tx)
@@ -115,13 +177,14 @@ async def _handle_founder_words(
         await _reply(msg, u.reply)
 
     elif u.intent == "confirm_yes":
+
         await _reply(
             msg,
             "लिख लिया। कल की बिक्री भी बताना।",
         )
 
     else:
-        # TODO: Integrate mentor handoff.
+
         await _reply(
             msg,
             u.reply or
@@ -133,9 +196,12 @@ async def _reply(
     msg: IncomingMessage,
     text: str,
 ) -> None:
+    """Send text and optionally a voice response."""
+
     await send_text(msg.wa_id, text)
 
     if settings.voice_replies:
+
         try:
             audio, mime = await ai.synthesize(text)
 
@@ -146,14 +212,14 @@ async def _reply(
             )
 
         except Exception:
-            log.exception(
-                "Voice reply failed for %s",
-                msg.wa_id,
-            )
+            log.exception("Voice reply failed")
 
 
 async def _handle_image(msg: IncomingMessage) -> None:
+    """Acknowledge incoming images."""
+
     # TODO: Extract transactions from receipts.
+
     await send_text(
         msg.wa_id,
         "Image received",
