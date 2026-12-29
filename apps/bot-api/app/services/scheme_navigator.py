@@ -1,0 +1,163 @@
+
+"""Scheme Navigator service for Saathi."""
+
+import re
+
+from schemes_kb import FounderProfile, match_schemes
+
+
+SCHEME_ALIASES = {
+    "udyam": {
+        "udyam", "udyog aadhaar", "msme registration",
+        "उद्यम", "उद्यम पंजीकरण",
+    },
+    "mudra": {
+        "mudra", "pmmy", "mudra loan",
+        "मुद्रा", "मुद्रा लोन",
+    },
+    "pmegp": {
+        "pmegp", "पीएमईजीपी",
+        "employment generation programme",
+    },
+    "gst": {
+        "gst", "gst registration", "जीएसटी",
+    },
+    "fssai": {
+        "fssai", "food license", "food licence",
+        "food registration", "फूड लाइसेंस",
+        "खाद्य लाइसेंस",
+    },
+}
+
+SCHEME_NAMES = {
+    "udyam": "Udyam Registration",
+    "mudra": "MUDRA (PMMY)",
+    "pmegp": "PMEGP",
+    "gst": "GST Registration",
+    "fssai": "FSSAI Registration",
+}
+
+SCHEME_KEYWORDS = {
+    "scheme", "schemes", "yojana", "loan",
+    "subsidy", "registration", "funding",
+    "license", "licence", "karz",
+    "योजना", "लोन", "सब्सिडी", "पंजीकरण",
+}
+
+
+def contains_phrase(text: str, phrase: str) -> bool:
+    """Match complete words or phrases."""
+
+    return bool(
+        re.search(
+            rf"(?<!\w){re.escape(phrase)}(?!\w)",
+            text,
+        )
+    )
+
+
+def detect_scheme_ids(text: str) -> list[str]:
+    """Identify explicitly mentioned schemes."""
+
+    normalized = " ".join(text.casefold().split())
+
+    return [
+        scheme_id
+        for scheme_id, aliases in SCHEME_ALIASES.items()
+        if any(
+            contains_phrase(normalized, alias)
+            for alias in aliases
+        )
+    ]
+
+
+def detect_scheme_id(text: str) -> str | None:
+    """Return a scheme ID when exactly one is mentioned."""
+
+    matches = detect_scheme_ids(text)
+
+    return matches[0] if len(matches) == 1 else None
+
+
+def is_scheme_intent(text: str) -> bool:
+    """Detect general or specific scheme requests."""
+
+    normalized = " ".join(text.casefold().split())
+
+    if detect_scheme_ids(normalized):
+        return True
+
+    return any(
+        contains_phrase(normalized, keyword)
+        for keyword in SCHEME_KEYWORDS
+    )
+
+
+def find_verified_matches(
+    profile: FounderProfile,
+    scheme_id: str | None = None,
+):
+    """Return only verified and relevant scheme matches."""
+
+    results = match_schemes(
+        profile,
+        include_drafts=False,
+    )
+
+    return [
+        result
+        for result in results
+        if result.scheme.status == "verified"
+        and (
+            scheme_id is None
+            or result.scheme.id == scheme_id
+        )
+    ]
+
+
+def unavailable_reply(scheme_id: str) -> str:
+    name = SCHEME_NAMES.get(scheme_id, scheme_id)
+
+    return (
+        f"Abhi {name} ki verified jaankari "
+        "available nahi hai. Kripya baad mein "
+        "dobara try karein."
+    )
+
+
+def get_scheme_reply(text: str) -> str | None:
+    """Handle initial scheme-related requests."""
+
+    if not is_scheme_intent(text):
+        return None
+
+    scheme_ids = detect_scheme_ids(text)
+
+    if len(scheme_ids) > 1:
+        return (
+            "Aap kis scheme ke baare mein "
+            "pehle jaanna chahte hain?"
+        )
+
+    scheme_id = detect_scheme_id(text)
+
+    results = find_verified_matches(
+        FounderProfile(),
+        scheme_id=scheme_id,
+    )
+
+    if not results:
+        if scheme_id:
+            return unavailable_reply(scheme_id)
+
+        return (
+            "Main aapki business schemes dhoondhne "
+            "mein madad kar sakti hoon. Abhi verified "
+            "scheme information available nahi hai."
+        )
+
+    return (
+        "Main aapko sarkari yojanaon ke baare mein "
+        "guide kar sakti hoon.\n\n"
+        "Aap kis tarah ka business karte hain?"
+    )

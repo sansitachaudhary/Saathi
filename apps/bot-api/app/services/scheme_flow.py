@@ -1,0 +1,282 @@
+
+"""Adaptive multi-turn Scheme Navigator for Saathi."""
+
+from app.services.conversation_state import (
+    get_state,
+    update_state,
+    clear_state,
+)
+
+from app.services.scheme_navigator import (
+    is_scheme_intent,
+    detect_scheme_ids,
+    SCHEME_NAMES,
+)
+
+from app.services.scheme_assessment import (
+    assess_scheme,
+    build_profile,
+    get_verified_scheme,
+)
+
+from app.services.scheme_questions import (
+    parse_answer,
+    get_invalid_answer_reply,
+)
+
+
+def advance_assessment(founder_id: str) -> str:
+    """Assess the current profile and ask the next question."""
+
+    state = get_state(founder_id)
+
+    scheme_id = state.data.get("scheme_id")
+
+    if not scheme_id:
+        clear_state(founder_id)
+
+        return (
+            "Kripya scheme ka naam "
+            "dobara bhejein."
+        )
+
+    profile = build_profile(state.data)
+
+    assessment = assess_scheme(
+        scheme_id,
+        profile,
+    )
+
+    if (
+        assessment.status == "ask_question"
+        and assessment.question is not None
+    ):
+        update_state(
+            founder_id,
+            flow="scheme",
+            step="eligibility_question",
+            current_field=assessment.question.field,
+        )
+
+        return (
+            assessment.reply
+            + "\n\nBand karne ke liye cancel likhein."
+        )
+
+    # Assessment completed or requires manual review.
+    clear_state(founder_id)
+
+    return assessment.reply
+
+
+def start_scheme_flow(
+    founder_id: str,
+    scheme_id: str,
+) -> str:
+    """Start a new scheme-specific assessment."""
+
+    clear_state(founder_id)
+
+    update_state(
+        founder_id,
+        flow="scheme",
+        step="assessment",
+        scheme_id=scheme_id,
+    )
+
+    return advance_assessment(founder_id)
+
+
+def show_scheme_options(
+    founder_id: str,
+    scheme_ids: list[str],
+) -> str:
+    """Allow the founder to select a scheme."""
+
+    clear_state(founder_id)
+
+    update_state(
+        founder_id,
+        flow="scheme",
+        step="select_scheme",
+        scheme_options=scheme_ids,
+    )
+
+    options = "\n".join(
+        f"{index + 1}. {SCHEME_NAMES[sid]}"
+        for index, sid in enumerate(scheme_ids)
+    )
+
+    return (
+        "Aap kis scheme ke baare mein "
+        "pehle jaanna chahte hain?\n\n"
+        + options
+        + "\n\nBand karne ke liye cancel likhein."
+    )
+
+
+def start_general_discovery(
+    founder_id: str,
+) -> str:
+    """Show only available verified schemes."""
+
+    available = [
+        scheme_id
+        for scheme_id in SCHEME_NAMES
+        if get_verified_scheme(scheme_id) is not None
+    ]
+
+    if not available:
+        clear_state(founder_id)
+
+        return (
+            "Abhi verified scheme information "
+            "available nahi hai. Kripya baad mein "
+            "dobara try karein."
+        )
+
+    return show_scheme_options(
+        founder_id,
+        available,
+    )
+
+
+def handle_scheme_flow(
+    founder_id: str,
+    text: str,
+) -> str | None:
+    """Handle an incoming scheme conversation message."""
+
+    answer = text.strip().casefold()
+
+    state = get_state(founder_id)
+
+    # Cancel an active scheme conversation.
+    if answer in {"cancel", "stop", "exit"}:
+
+        if state.flow == "scheme":
+            clear_state(founder_id)
+
+            return (
+                "Scheme conversation band "
+                "kar di gayi hai."
+            )
+
+        return None
+
+    # Do not interfere with other services.
+    if state.flow not in {"idle", "scheme"}:
+        return None
+
+    scheme_ids = detect_scheme_ids(text)
+
+    # Start a new conversation.
+    if state.flow == "idle":
+
+        if len(scheme_ids) > 1:
+            return show_scheme_options(
+                founder_id,
+                scheme_ids,
+            )
+
+        if len(scheme_ids) == 1:
+            return start_scheme_flow(
+                founder_id,
+                scheme_ids[0],
+            )
+
+        if is_scheme_intent(text):
+            return start_general_discovery(
+                founder_id
+            )
+
+        return None
+
+    # Handle selection from a list of schemes.
+    if state.step == "select_scheme":
+
+        options = state.data.get(
+            "scheme_options", []
+        )
+
+        if len(scheme_ids) == 1:
+            selected = scheme_ids[0]
+
+            if selected in options:
+                return start_scheme_flow(
+                    founder_id,
+                    selected,
+                )
+
+        if (
+            answer.isascii()
+            and answer.isdigit()
+            and len(answer) <= 3
+        ):
+            index = int(answer) - 1
+
+            if 0 <= index < len(options):
+                return start_scheme_flow(
+                    founder_id,
+                    options[index],
+                )
+
+        return (
+            "Kripya valid scheme number "
+            "select karein."
+        )
+
+    # Process a dynamic eligibility answer.
+    if state.step == "eligibility_question":
+
+        # Explicitly switch schemes using a command.
+        if answer.startswith("switch "):
+            requested = detect_scheme_ids(
+                answer[7:]
+            )
+
+            if len(requested) == 1:
+                return start_scheme_flow(
+                    founder_id,
+                    requested[0],
+                )
+
+            return (
+                "Kripya switch ke baad "
+                "ek scheme ka naam likhein."
+            )
+
+        field = state.data.get("current_field")
+
+        if not field:
+            clear_state(founder_id)
+
+            return (
+                "Kripya apna scheme-related "
+                "sawal dobara bhejein."
+            )
+
+        try:
+            value = parse_answer(
+                field,
+                text,
+            )
+
+        except ValueError:
+            return get_invalid_answer_reply(
+                field
+            )
+
+        update_state(
+            founder_id,
+            **{field: value},
+        )
+
+        return advance_assessment(founder_id)
+
+    clear_state(founder_id)
+
+    return (
+        "Kripya apna scheme-related "
+        "sawal dobara bhejein."
+    )

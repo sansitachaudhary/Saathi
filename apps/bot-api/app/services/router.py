@@ -2,8 +2,13 @@ import logging
 
 from app.schemas.messages import IncomingMessage
 from app.services import interfaces as ai
+<<<<<<< HEAD
 from app.config import settings
 from app.whatsapp.client import send_audio, send_text
+=======
+from app.services.scheme_flow import handle_scheme_flow
+from app.whatsapp.client import send_text
+>>>>>>> 14265c2 (Done)
 from app.whatsapp.media import download_media
 
 log = logging.getLogger("saathi.router")
@@ -38,6 +43,20 @@ async def handle_message(msg: IncomingMessage) -> None:
 
 async def _handle_text(msg: IncomingMessage) -> None:
     await _handle_founder_words(msg, msg.text or "")
+    text = msg.text or ""
+
+    # Role 4: Multi-turn Scheme Navigator
+    scheme_reply = handle_scheme_flow(
+        founder_id=msg.wa_id,
+        text=text,
+    )
+
+    if scheme_reply is not None:
+        await send_text(msg.wa_id, scheme_reply)
+        return
+
+    # TODO (role 2): extract transactions from text
+    await send_text(msg.wa_id, f"Echo: {msg.text}")
 
 
 async def _handle_audio(msg: IncomingMessage) -> None:
