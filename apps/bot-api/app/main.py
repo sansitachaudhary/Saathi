@@ -1,9 +1,22 @@
-# main.py
-from fastapi import FastAPI
-from app.api import health, webhook
 import logging
+
+from fastapi import FastAPI
+
+from app.api import (
+    health,
+    webhook,
+    mentor,
+)
+
+
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(title="Saathi Bot API")
+
+app = FastAPI(
+    title="Saathi Bot API"
+)
+
+
 app.include_router(health.router)
 app.include_router(webhook.router)
+app.include_router(mentor.router)

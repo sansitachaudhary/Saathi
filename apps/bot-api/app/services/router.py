@@ -6,10 +6,17 @@ from app.services import interfaces as ai
 from app.config import settings
 
 from app.services.scheme_flow import handle_scheme_flow
+
 from app.services.mentor_flow import (
     handle_mentor_flow,
     start_mentor_flow,
 )
+
+from app.services.mentor_demo import (
+    get_demo_founder,
+    create_demo_handoff,
+)
+
 from app.services.conversation_state import get_state
 
 from app.whatsapp.client import send_audio, send_text
@@ -94,20 +101,38 @@ async def _handle_founder_words(
     # Role 4: Mentor Handoff
     # ----------------------------------------
 
+    demo_enabled = (
+        settings.dry_run
+        and settings.mentor_demo_mode
+    )
+
     mentor_result = handle_mentor_flow(
         founder_id=msg.wa_id,
         text=text,
+        profile_provider=(
+            get_demo_founder
+            if demo_enabled
+            else None
+        ),
+        submit_provider=(
+            create_demo_handoff
+            if demo_enabled
+            else None
+        ),
     )
 
     if mentor_result is not None:
 
-        # TODO: Connect completed consent to authenticated
-        # founder lookup and database handoff creation.
-        # Never confirm submission before storage succeeds.
+        reply = mentor_result.reply
 
-        await _reply(
-            msg,
-            mentor_result.reply,
+        if demo_enabled:
+            reply = "[DEMO MODE]\n\n" + reply
+
+        # Do not send mentor summaries to
+        # external voice synthesis providers.
+        await send_text(
+            msg.wa_id,
+            reply,
         )
 
         return
@@ -122,7 +147,12 @@ async def _handle_founder_words(
     )
 
     if scheme_reply is not None:
-        await _reply(msg, scheme_reply)
+
+        await _reply(
+            msg,
+            scheme_reply,
+        )
+
         return
 
     # ----------------------------------------
@@ -134,27 +164,34 @@ async def _handle_founder_words(
         founder_id=msg.wa_id,
     )
 
-    # AI-detected mentor request
+    # AI-detected mentor request.
 
     if u.intent == "handoff":
 
         state = get_state(msg.wa_id)
 
         if state.flow != "idle":
-            await _reply(
-                msg,
+
+            await send_text(
+                msg.wa_id,
                 "Pehle current conversation complete "
                 "karein ya cancel likhein.",
             )
+
             return
 
         mentor_result = start_mentor_flow(
             msg.wa_id
         )
 
-        await _reply(
-            msg,
-            mentor_result.reply,
+        reply = mentor_result.reply
+
+        if demo_enabled:
+            reply = "[DEMO MODE]\n\n" + reply
+
+        await send_text(
+            msg.wa_id,
+            reply,
         )
 
         return
@@ -171,10 +208,14 @@ async def _handle_founder_words(
     ):
 
         if u.complete:
+
             for tx in u.transactions:
                 await ai.add_transaction(tx)
 
-        await _reply(msg, u.reply)
+        await _reply(
+            msg,
+            u.reply,
+        )
 
     elif u.intent == "confirm_yes":
 
@@ -198,7 +239,10 @@ async def _reply(
 ) -> None:
     """Send text and optionally a voice response."""
 
-    await send_text(msg.wa_id, text)
+    await send_text(
+        msg.wa_id,
+        text,
+    )
 
     if settings.voice_replies:
 
