@@ -4,7 +4,7 @@ import sys
 from datetime import date
 from types import SimpleNamespace
 
-import httpx
+import httpx2
 import pytest
 from google.genai import errors as genai_errors
 
@@ -96,7 +96,7 @@ async def test_overload_hang_then_success(fast_retries):
 
 
 async def test_dropped_connection_is_retried(fast_retries):
-    client = FlakyClient(httpx.ConnectError("offline"))
+    client = FlakyClient(httpx2.ConnectError("offline"))
     assert await extract("x", client=client) == GOOD
 
 

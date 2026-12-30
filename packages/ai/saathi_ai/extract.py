@@ -9,7 +9,7 @@ import os
 from datetime import date as Date
 from typing import Optional
 
-import httpx
+import httpx2
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
@@ -123,7 +123,7 @@ async def _generate(client: genai.Client, model: str, contents: str) -> Optional
             error = ExtractionError(f"Gemini API error {e.code}: {e.message}")
             if e.code < 500 or attempt == ATTEMPTS:
                 raise error from e
-        except (asyncio.TimeoutError, httpx.HTTPError) as e:
+        except (asyncio.TimeoutError, httpx2.HTTPError) as e:
             error = ExtractionError(f"Gemini unreachable or too slow ({type(e).__name__})")
             if attempt == ATTEMPTS:
                 raise error from e
