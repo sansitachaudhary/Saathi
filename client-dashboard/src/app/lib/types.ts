@@ -1,4 +1,8 @@
-export type HandoffStatus = "pending" | "accepted" | "declined" | "done";
+export type HandoffStatus =
+  | "pending"
+  | "accepted"
+  | "declined"
+  | "done";
 
 export interface Handoff {
   id: string;
@@ -8,6 +12,7 @@ export interface Handoff {
   need: string;
   ledgerHighlights: string[];
   consentGiven: boolean;
+  ledgerConsent?: boolean;
   status: HandoffStatus;
-  createdAt: string; // ISO date
+  createdAt: string;
 }

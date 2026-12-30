@@ -1,17 +1,23 @@
+
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import "./globals.css";
+
 export const metadata: Metadata = {
-  title: "Saathi Dashboard",
-  description: "Mentor and admin dashboard for Saathi",
+  title: "Saathi | Mentor Workspace",
+  description:
+    "Supporting first-time entrepreneurs through meaningful mentorship.",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
   return (
     <html lang="en">
-      <body style={{ fontFamily: "system-ui, sans-serif", margin: 0 }}>
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

@@ -1,30 +1,33 @@
 
 # Primary source: Department of Financial Services
-# Supplementary source: https://www.mudra.org.in/
-# FAQ: https://www.mudra.org.in/FAQ
+# Supplementary source: SBI Know Your Lender handbook
+# Document requirements vary by lending institution.
 
 id: mudra
 name: Pradhan Mantri MUDRA Yojana
 category: loan
 
 summary_simple: >
-  MUDRA helps small businesses get loans
+  MUDRA supports income-generating micro enterprises
   through participating lending institutions.
-  The loan amount depends on the business needs
-  and applicable loan category.
+  Eligibility and approval depend on lender assessment.
 
 eligibility:
-  - "Non-corporate micro and small businesses."
-  - "Income-generating manufacturing activities."
-  - "Service sector and retail businesses."
-  - "Eligible agriculture-allied activities such as dairy, poultry and beekeeping."
-  - "Businesses operating in rural or urban areas."
-  - "Eligible proprietorship and partnership businesses."
+  - "Income-generating micro enterprises."
+  - "Manufacturing businesses."
+  - "Trading and retail businesses."
+  - "Service sector businesses."
+  - "Eligible agriculture-allied activities."
+  - "Applicant and business eligibility must be confirmed by the lender."
   - "Tarun Plus requires successful repayment of a previous Tarun loan."
 
-# Detailed document requirements are pending
-# confirmation from official borrower guidance.
-documents_required: []
+documents_required:
+  - "Identity and address verification documents as applicable."
+  - "Business address and ownership proof, where applicable."
+  - "Business registration documents, where applicable."
+  - "Bank statements, if required by the lender."
+  - "Financial statements and tax records, where applicable."
+  - "Additional documents specified by the lending institution."
 
 benefits:
   - "Shishu: loans up to Rs. 50,000."
@@ -34,19 +37,20 @@ benefits:
   - "Collateral-free credit under PMMY."
   - "Support for term loan requirements."
   - "Support for working capital requirements."
-  - "Credit available through participating banks, RRBs, small finance banks, NBFCs and MFIs."
+  - "Credit through participating lending institutions."
 
 steps:
-  - "Identify the applicable MUDRA loan category."
-  - "Consult a participating lending institution."
-  - "Confirm eligibility and document requirements."
-  - "Confirm applicable interest rates and repayment conditions."
-  - "Follow the lender's official application process."
-  - "Wait for the lender's assessment and decision."
+  - "Identify the indicative loan category."
+  - "Consult an eligible participating lender."
+  - "Confirm applicant and business eligibility."
+  - "Obtain the lender-specific document checklist."
+  - "Review applicable interest rates and repayment conditions."
+  - "Follow the official lender application process."
+  - "Await the lender's assessment and decision."
 
 source:
   url: "https://www.financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy"
-  accessed_on: "2026-12-21"
+  accessed_on: "2026-12-30"
   verified_by: null
   proof_file: "data/sources/mudra-2026-12-21.pdf"
 
