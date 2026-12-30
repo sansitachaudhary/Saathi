@@ -83,13 +83,20 @@ def calculate_weekly_summary(
             }
 
 
-def save_weekly_summary(summary):
+
+def save_weekly_summary(summary, founder_id):
     """
-    Save or update a weekly report in the database.
+    Save or update a weekly report after verifying business ownership.
     """
 
     with get_connection() as conn:
         with conn.cursor() as cur:
+
+            _verify_business_ownership(
+                cur,
+                summary["business_id"],
+                founder_id
+            )
 
             cur.execute(
                 """
@@ -125,6 +132,7 @@ def save_weekly_summary(summary):
             return cur.fetchone()
 
 
+
 def generate_weekly_report(
     business_id,
     founder_id,
@@ -140,7 +148,10 @@ def generate_weekly_report(
         reference_date=reference_date
     )
 
-    saved_report = save_weekly_summary(summary)
+    saved_report = save_weekly_summary(
+    summary=summary,
+    founder_id=founder_id
+)
 
     return {
         "summary": summary,

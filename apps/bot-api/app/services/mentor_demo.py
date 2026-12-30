@@ -4,7 +4,7 @@
 from uuid import uuid4, UUID
 from threading import RLock
 from datetime import datetime, timezone
-
+from typing import Optional
 from app.services.founder_lookup import FounderDetails
 from app.services.mentor_handoff import HandoffRequest
 
@@ -74,7 +74,7 @@ def list_demo_handoffs() -> list[dict]:
 
 def get_demo_handoff(
     handoff_id: str,
-) -> dict | None:
+) -> Optional[dict]:
 
     with _lock:
         record = _demo_handoffs.get(handoff_id)
@@ -85,7 +85,7 @@ def get_demo_handoff(
 def update_demo_handoff_status(
     handoff_id: str,
     status: str,
-) -> dict | None:
+) -> Optional[dict]:
 
     allowed_transitions = {
         "pending": {"accepted", "declined"},

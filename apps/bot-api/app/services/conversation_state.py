@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from threading import RLock
 from time import monotonic
 from typing import Any
-
+from typing import Optional
 
 SESSION_TTL = 30 * 60
 
@@ -48,8 +48,8 @@ def get_state(founder_id: str) -> ConversationState:
 def update_state(
     founder_id: str,
     *,
-    flow: str | None = None,
-    step: str | None = None,
+    flow: Optional[str] = None,
+    step: Optional[str] = None,
     **data: Any,
 ) -> ConversationState:
     """Update a founder's conversation."""

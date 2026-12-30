@@ -3,7 +3,7 @@
 
 from dataclasses import dataclass
 from uuid import UUID
-
+from typing import Optional
 
 @dataclass(frozen=True)
 class FounderDetails:
@@ -41,7 +41,7 @@ def normalize_phone(phone: str) -> str:
 
 def lookup_founder(
     wa_id: str,
-) -> FounderDetails | None:
+) -> Optional[FounderDetails]:
     """
     Look up a founder using a trusted WhatsApp sender ID.
 

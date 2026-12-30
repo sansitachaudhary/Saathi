@@ -9,14 +9,14 @@ from typing import Any
 
 from pydantic import ValidationError
 from schemes_kb import FounderProfile
-
+from typing import Any, Optional
 
 @dataclass(frozen=True)
 class Question:
     field: str
     prompt: str
     kind: str
-    options: dict[str, Any] | None = None
+    options: Optional[dict[str, Any]] = None
 
 
 YES_NO = {
@@ -219,7 +219,7 @@ QUESTIONS = {
 }
 
 
-def get_question(field: str) -> Question | None:
+def get_question(field: str) -> Optional[Question]:
     """Return a supported eligibility question."""
 
     return QUESTIONS.get(field)
@@ -228,7 +228,7 @@ def get_question(field: str) -> Question | None:
 def get_next_question(
     missing_fields: list[str],
     profile: FounderProfile,
-) -> Question | None:
+) -> Optional[Question]:
     """Find the next unanswered supported question."""
 
     for field in missing_fields:

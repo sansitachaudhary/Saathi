@@ -3,7 +3,7 @@
 
 from app.services.founder_lookup import FounderDetails
 from app.services.mentor_handoff import HandoffRequest
-
+from typing import Optional
 
 ALLOWED_NEEDS = {
     "funding": "Help understanding business funding options",
@@ -20,7 +20,7 @@ def build_handoff_request(
     need: str,
     consent_given: bool,
     ledger_consent: bool = False,
-    ledger_highlights: list[str] | None = None,
+    ledger_highlights: Optional[list[str]] = None,
 ) -> HandoffRequest:
 
     if need not in ALLOWED_NEEDS:

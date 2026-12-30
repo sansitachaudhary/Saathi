@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 from typing import Callable
-
+from typing import Optional
 from app.services.conversation_state import (
     get_state,
     update_state,
@@ -46,7 +46,7 @@ class MentorFlowResult:
     consent_given: bool = False
     ledger_consent: bool = False
     submitted: bool = False
-    handoff_id: str | None = None
+    handoff_id: Optional[str] = None
 
 
 def is_mentor_intent(text: str) -> bool:
@@ -89,14 +89,13 @@ def handle_mentor_flow(
     founder_id: str,
     text: str,
     *,
-    profile_provider: Callable[
-        [str], FounderDetails | None
-    ] | None = None,
-    submit_provider: Callable[
-        [HandoffRequest], str
-    ] | None = None,
-) -> MentorFlowResult | None:
-
+    profile_provider: Optional[
+        Callable[[str], Optional[FounderDetails]]
+    ] = None,
+    submit_provider: Optional[
+        Callable[[HandoffRequest], str]
+    ] = None,
+) -> Optional[MentorFlowResult]:
     answer = text.strip().casefold()
     state = get_state(founder_id)
 

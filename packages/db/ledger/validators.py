@@ -3,9 +3,37 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 
-def validate_transaction_type(transaction_type: str) -> str:
-    """Check whether transaction type is income or expense."""
+def _to_decimal(value, field_name):
+    """Convert a value to Decimal and reject invalid numbers."""
 
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError):
+        raise ValueError(f"{field_name} must be a valid number.")
+
+    if not result.is_finite():
+        raise ValueError(f"{field_name} must be finite.")
+
+    return result
+
+
+def _validate_numeric_precision(value, max_integer_digits, field_name):
+    """Enforce two decimal places and database precision."""
+
+    if value != value.quantize(Decimal("0.01")):
+        raise ValueError(
+            f"{field_name} cannot have more than 2 decimal places."
+        )
+
+    maximum = Decimal(10) ** max_integer_digits
+
+    if abs(value) >= maximum:
+        raise ValueError(f"{field_name} exceeds the maximum allowed value.")
+
+    return value
+
+
+def validate_transaction_type(transaction_type: str) -> str:
     if not isinstance(transaction_type, str):
         raise ValueError("Transaction type must be text.")
 
@@ -18,39 +46,31 @@ def validate_transaction_type(transaction_type: str) -> str:
 
 
 def validate_amount(amount) -> Decimal:
-    """Check that transaction amount is a valid positive number."""
+    """Validate amount for NUMERIC(14,2)."""
 
-    try:
-        amount = Decimal(str(amount))
-    except (InvalidOperation, ValueError, TypeError):
-        raise ValueError("Amount must be a valid number.")
+    amount = _to_decimal(amount, "Amount")
 
-    if not amount.is_finite() or amount <= 0:
+    if amount <= 0:
         raise ValueError("Amount must be greater than zero.")
 
-    return amount
+    return _validate_numeric_precision(amount, 12, "Amount")
 
 
 def validate_quantity(quantity):
-    """Check that quantity is zero or a positive number."""
+    """Validate quantity for NUMERIC(12,2)."""
 
     if quantity is None:
         return None
 
-    try:
-        quantity = Decimal(str(quantity))
-    except (InvalidOperation, ValueError, TypeError):
-        raise ValueError("Quantity must be a valid number.")
+    quantity = _to_decimal(quantity, "Quantity")
 
-    if not quantity.is_finite() or quantity < 0:
+    if quantity < 0:
         raise ValueError("Quantity cannot be negative.")
 
-    return quantity
+    return _validate_numeric_precision(quantity, 10, "Quantity")
 
 
 def validate_description(description):
-    """Validate optional transaction description."""
-
     if description is None:
         return None
 
@@ -66,8 +86,6 @@ def validate_description(description):
 
 
 def validate_transaction_date(transaction_date):
-    """Validate transaction date."""
-
     if transaction_date is None:
         return date.today()
 
@@ -84,8 +102,6 @@ def validate_transaction_date(transaction_date):
 
 
 def validate_transaction(data: dict) -> dict:
-    """Validate all transaction fields together."""
-
     if not isinstance(data, dict):
         raise ValueError("Transaction data must be a dictionary.")
 

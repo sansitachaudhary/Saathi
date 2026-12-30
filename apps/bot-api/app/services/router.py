@@ -1,4 +1,6 @@
+
 import logging
+from typing import Optional
 
 from app.schemas.messages import IncomingMessage
 from app.services import interfaces as ai
@@ -19,25 +21,24 @@ from app.services.mentor_demo import (
 from app.services.confirmation import parse_confirmation
 from app.services.conversation_state import get_state
 
-from app.whatsapp.client import send_audio, send_buttons, send_text
+from app.whatsapp.client import (
+    send_audio,
+    send_buttons,
+    send_text,
+)
+
 from app.whatsapp.media import download_media
 
 
 log = logging.getLogger("saathi.router")
 
+
 FALLBACK_REPLY = (
     "Kuch gadbad ho gayi, kripya dobara try karein."
 )
 
-
-# Entries waiting for Haan/Nahi. In memory until Role 3 stores them.
-_pending: dict[str, list] = {}
-
-# What Saathi last asked or read back, with the entries so far, so that
-# "10 rupaye" or "nahi, 14 packet" can be understood. In memory, like _pending.
+# Stores the latest read-back context for each founder.
 _context: dict[str, str] = {}
-
-NOTHING_TO_SAVE = "अभी लिखने के लिए कुछ बाकी नहीं है। आज की बिक्री या खर्च बताइए।"
 
 
 async def handle_message(msg: IncomingMessage) -> None:
@@ -107,17 +108,15 @@ async def _handle_founder_words(
 ) -> None:
     """Shared path for typed and spoken messages."""
 
-    # A yes/no belongs to the ledger only when no other conversation is
-    # active; otherwise it answers that conversation's question.
-    if msg.wa_id in _pending and get_state(msg.wa_id).flow == "idle":
+    # A yes/no belongs to the ledger only when no other
+    # conversation is active.
+    state = get_state(msg.wa_id)
+
+    if state.flow == "idle":
         answer = parse_confirmation(text)
 
-        if answer == "yes":
-            await _save_pending(msg)
-            return
-
-        if answer == "no":
-            await _reject_pending(msg)
+        if answer in ("yes", "no"):
+            await _resolve_pending(msg, answer)
             return
 
     # ----------------------------------------
@@ -151,8 +150,6 @@ async def _handle_founder_words(
         if demo_enabled:
             reply = "[DEMO MODE]\n\n" + reply
 
-        # Do not send mentor summaries to
-        # external voice synthesis providers.
         await send_text(
             msg.wa_id,
             reply,
@@ -224,32 +221,35 @@ async def _handle_founder_words(
     # Role 3: Transaction handling
     # ----------------------------------------
 
-    if (
-        u.intent in ("transaction", "confirm_no")
-        and u.transactions
-    ):
+    if u.intent == "transaction" and u.transactions:
 
-        # Any earlier entry is replaced, so a later "haan" can't save the old one.
-        _pending.pop(msg.wa_id, None)
         _context[msg.wa_id] = u.context
 
         if u.complete:
-            _pending[msg.wa_id] = u.transactions
-            await _reply(msg, u.reply, buttons=["Haan", "Nahi"])
+
+            # Save transactions as pending in the database.
+            for tx in u.transactions:
+                await ai.add_transaction(tx)
+
+            # Ask founder to confirm or reject.
+            await _reply(
+                msg,
+                u.reply,
+                buttons=["Haan", "Nahi"],
+            )
+
         else:
             await _reply(msg, u.reply)
 
-    elif u.intent == "confirm_yes":
+    elif u.intent in ("confirm_yes", "confirm_no"):
 
-        if _pending.get(msg.wa_id):
-            await _save_pending(msg)
-        else:
-            # Never say "saved" when nothing was.
-            await _reply(msg, NOTHING_TO_SAVE)
+        answer = (
+            "yes"
+            if u.intent == "confirm_yes"
+            else "no"
+        )
 
-    elif u.intent == "confirm_no" and msg.wa_id in _pending:
-
-        await _reject_pending(msg)
+        await _resolve_pending(msg, answer)
 
     else:
 
@@ -260,42 +260,76 @@ async def _handle_founder_words(
         )
 
 
-async def _save_pending(msg: IncomingMessage) -> None:
-    """Save the confirmed entries, then tell the founder."""
+async def _resolve_pending(
+    msg: IncomingMessage,
+    answer: str,
+) -> None:
+    """Confirm or reject a pending database transaction."""
 
-    entries = _pending[msg.wa_id]
+    pending = await ai.get_pending_transactions(
+        msg.wa_id
+    )
 
-    # Drop each entry only once saved, so a failure can be retried with
-    # another "haan" without losing or repeating entries.
-    while entries:
-        await ai.add_transaction(entries[0])
-        entries.pop(0)
+    if not pending:
+        await _reply(
+            msg,
+            "Koi pending transaction nahi mila. "
+            "Pehle apni sale ya expense batayein.",
+        )
+        return
 
-    _pending.pop(msg.wa_id, None)
-    _context.pop(msg.wa_id, None)
+    if len(pending) > 1:
+        await _reply(
+            msg,
+            "Aapke paas multiple pending transactions hain. "
+            "Please resolve them one at a time.",
+        )
+        return
 
-    await _reply(msg, "लिख लिया। कल की बिक्री भी बताना।")
+    entry = pending[0]
 
+    if answer == "yes":
 
-async def _reject_pending(msg: IncomingMessage) -> None:
-    """Drop the entries but keep the context, so "14 packet" can correct them."""
+        await ai.confirm_transaction(
+            transaction_id=entry[0],
+            business_id=entry[1],
+            founder_id=msg.wa_id,
+        )
 
-    _pending.pop(msg.wa_id, None)
+        await _reply(msg, "लिख लिया।")
 
-    await _reply(msg, "ठीक है, save नहीं किया। दोबारा बताइए।")
+    else:
+
+        await ai.reject_transaction(
+            transaction_id=entry[0],
+            business_id=entry[1],
+            founder_id=msg.wa_id,
+        )
+
+        await _reply(
+            msg,
+            "ठीक है, save नहीं किया। दोबारा बताइए।",
+        )
 
 
 async def _reply(
     msg: IncomingMessage,
     text: str,
-    buttons: list[str] | None = None,
+    buttons: Optional[list[str]] = None,
 ) -> None:
     """Send text (or buttons) and optionally a voice response."""
 
     if buttons:
-        await send_buttons(msg.wa_id, text, buttons)
+        await send_buttons(
+            msg.wa_id,
+            text,
+            buttons,
+        )
     else:
-        await send_text(msg.wa_id, text)
+        await send_text(
+            msg.wa_id,
+            text,
+        )
 
     if settings.voice_replies:
 

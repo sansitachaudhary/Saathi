@@ -46,7 +46,6 @@ def test_get_scheme(scheme_id):
     assert scheme.benefits
     assert scheme.source.url
 
-
 @pytest.mark.parametrize("scheme_id", SCHEME_IDS)
 def test_source_file_exists(scheme_id):
     scheme = get_scheme(
@@ -56,11 +55,15 @@ def test_source_file_exists(scheme_id):
 
     assert scheme.source.proof_file
 
-    source_path = Path(
-        scheme.source.proof_file
+    package_root = Path(__file__).resolve().parents[1]
+
+    source_path = (
+        package_root / scheme.source.proof_file
     )
 
-    assert source_path.is_file()
+    assert source_path.is_file(), (
+        f"Source file not found for {scheme_id}: {source_path}"
+    )
 
 
 def test_verified_only_by_default():

@@ -4,7 +4,7 @@
 import re
 
 from schemes_kb import FounderProfile, match_schemes
-
+from typing import Optional
 
 SCHEME_ALIASES = {
     "udyam": {
@@ -71,7 +71,7 @@ def detect_scheme_ids(text: str) -> list[str]:
     ]
 
 
-def detect_scheme_id(text: str) -> str | None:
+def detect_scheme_id(text: str) -> Optional[str]:
     """Return a scheme ID when exactly one is mentioned."""
 
     matches = detect_scheme_ids(text)
@@ -95,7 +95,7 @@ def is_scheme_intent(text: str) -> bool:
 
 def find_verified_matches(
     profile: FounderProfile,
-    scheme_id: str | None = None,
+    scheme_id: Optional[str] = None,
 ):
     """Return only verified and relevant scheme matches."""
 
@@ -125,7 +125,7 @@ def unavailable_reply(scheme_id: str) -> str:
     )
 
 
-def get_scheme_reply(text: str) -> str | None:
+def get_scheme_reply(text: str) -> Optional[str]:
     """Handle initial scheme-related requests."""
 
     if not is_scheme_intent(text):

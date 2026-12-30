@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     sarvam_api_key: str = ""
     voice_replies: bool = False   # also send each reply as audio (TTS)
 
-    model_config = SettingsConfigDict(env_file=".env")
+    model_config = SettingsConfigDict(
+    env_file=".env",
+    extra="ignore"
+)
 
 settings = Settings()

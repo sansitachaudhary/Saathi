@@ -173,3 +173,100 @@ def delete_transaction(transaction_id, business_id, founder_id):
                 raise ValueError("Transaction not found.")
 
             return result[0]
+
+
+def confirm_transaction(transaction_id, business_id, founder_id):
+    """Confirm a pending transaction belonging to the founder."""
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            _verify_business_ownership(
+                cur, business_id, founder_id
+            )
+
+            cur.execute(
+                """
+                UPDATE public.transactions
+                SET
+                    confirmation_status = 'confirmed',
+                    updated_at = NOW()
+                WHERE id = %s
+                AND business_id = %s
+                AND confirmation_status = 'pending'
+                RETURNING *
+                """,
+                (transaction_id, business_id)
+            )
+
+            result = cur.fetchone()
+
+            if result is None:
+                raise ValueError(
+                    "Pending transaction not found or already processed."
+                )
+
+            return result
+
+
+def reject_transaction(transaction_id, business_id, founder_id):
+    """Reject a pending transaction belonging to the founder."""
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            _verify_business_ownership(
+                cur, business_id, founder_id
+            )
+
+            cur.execute(
+                """
+                UPDATE public.transactions
+                SET
+                    confirmation_status = 'rejected',
+                    updated_at = NOW()
+                WHERE id = %s
+                AND business_id = %s
+                AND confirmation_status = 'pending'
+                RETURNING *
+                """,
+                (transaction_id, business_id)
+            )
+
+            result = cur.fetchone()
+
+            if result is None:
+                raise ValueError(
+                    "Pending transaction not found or already processed."
+                )
+
+            return result
+
+
+def get_pending_transactions(business_id, founder_id):
+    """Retrieve pending transactions for a founder's business."""
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            _verify_business_ownership(
+                cur, business_id, founder_id
+            )
+
+            cur.execute(
+                """
+                SELECT
+                    id,
+                    business_id,
+                    transaction_type,
+                    amount,
+                    quantity,
+                    description,
+                    transaction_date,
+                    confirmation_status
+                FROM public.transactions
+                WHERE business_id = %s
+                AND confirmation_status = 'pending'
+                ORDER BY created_at ASC
+                """,
+                (business_id,)
+            )
+
+            return cur.fetchall()

@@ -25,6 +25,7 @@ from app.services.scheme_questions import (
     get_invalid_answer_reply,
 )
 
+from typing import Optional
 
 def advance_assessment(founder_id: str) -> str:
     """Assess the current profile and ask the next question."""
@@ -141,7 +142,7 @@ def start_general_discovery(
         available,
     )
 
-def detect_guidance_mode(text: str) -> str | None:
+def detect_guidance_mode(text: str) -> Optional[str]:
 
     text = text.strip().casefold()
 
@@ -186,7 +187,7 @@ def detect_guidance_mode(text: str) -> str | None:
 def handle_scheme_flow(
     founder_id: str,
     text: str,
-) -> str | None:
+) -> Optional[str]:
     """Handle an incoming scheme conversation message."""
 
     answer = text.strip().casefold()

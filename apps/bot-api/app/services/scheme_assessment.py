@@ -2,7 +2,7 @@
 """Dynamic scheme eligibility assessment for Saathi."""
 
 from dataclasses import dataclass
-
+from typing import Optional
 from schemes_kb import (
     FounderProfile,
     EligibilityResult,
@@ -26,8 +26,8 @@ class Assessment:
 
     status: str
     reply: str
-    question: Question | None = None
-    result: EligibilityResult | None = None
+    question: Optional[Question] = None
+    result: Optional[EligibilityResult] = None
 
 
 def get_verified_scheme(scheme_id: str):

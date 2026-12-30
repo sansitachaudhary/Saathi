@@ -1,17 +1,16 @@
+from __future__ import annotations
 
 from datetime import date
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
-
-
 class SchemeSource(BaseModel):
     """Official source information for a scheme."""
 
     url: str
-    accessed_on: date | None = None
-    verified_by: str | None = None
-    proof_file: str | None = None
+    accessed_on: Optional[date] = None
+    verified_by: Optional[str] = None
+    proof_file: Optional[str] = None
 
 
 class Scheme(BaseModel):
@@ -30,7 +29,7 @@ class Scheme(BaseModel):
     source: SchemeSource
 
     status: Literal["draft", "verified"] = "draft"
-    last_reviewed: date | None = None
+    last_reviewed: Optional[date] = None
 
     @model_validator(mode="after")
     def validate_verification(self):
@@ -54,34 +53,34 @@ class FounderProfile(BaseModel):
     """Basic information about an entrepreneur."""
 
     # Personal information
-    age: int | None = Field(default=None, ge=0)
-    gender: str | None = None
-    state: str | None = None
-    location_type: Literal["urban", "rural"] | None = None
-    education_level: int | None = Field(default=None, ge=0)
-    social_category: str | None = None
+    age: Optional[int] = Field(default=None, ge=0)
+    gender: Optional[str] = None
+    state: Optional[str] = None
+    location_type: Optional[Literal["urban", "rural"]] = None
+    education_level: Optional[int] = Field(default=None, ge=0)
+    social_category: Optional[str] = None
 
     # Business information
-    business_type: str | None = None
-    business_structure: str | None = None
-    is_new_business: bool | None = None
+    business_type: Optional[str] = None
+    business_structure: Optional[str] = None
+    is_new_business: Optional[bool] = None
 
     # Financial information (amounts in INR)
-    project_cost: float | None = Field(default=None, ge=0)
-    annual_turnover: float | None = Field(default=None, ge=0)
-    investment_amount: float | None = Field(default=None, ge=0)
-    loan_amount: float | None = Field(default=None, gt=0)
+    project_cost: Optional[float] = Field(default=None, ge=0)
+    annual_turnover: Optional[float] = Field(default=None, ge=0)
+    investment_amount: Optional[float] = Field(default=None, ge=0)
+    loan_amount: Optional[float] = Field(default=None, gt=0)
 
     # Government registrations
-    has_udyam: bool | None = None
-    has_gst: bool | None = None
-    has_fssai: bool | None = None
+    has_udyam: Optional[bool] = None
+    has_gst: Optional[bool] = None
+    has_fssai: Optional[bool] = None
 
     # Scheme-specific information
-    has_received_subsidy: bool | None = None
-    has_repaid_tarun: bool | None = None
-    is_food_business: bool | None = None
+    has_received_subsidy: Optional[bool] = None
+    has_repaid_tarun: Optional[bool] = None
+    is_food_business: Optional[bool] = None
 
-    supply_type: Literal[
+    supply_type: Optional[Literal[
         "goods", "services", "both"
-    ] | None = None
+    ]] = None

@@ -1,5 +1,6 @@
 
 from pathlib import Path
+from typing import Optional
 
 import yaml
 
@@ -13,7 +14,7 @@ DATA_DIR = (
 )
 
 
-def load_scheme(file_path: Path) -> Scheme | None:
+def load_scheme(file_path: Path) -> Optional[Scheme]:
     """Read and validate a single YAML scheme file."""
 
     file_path = Path(file_path)
@@ -56,7 +57,7 @@ def load_schemes(
 def get_scheme(
     scheme_id: str,
     include_drafts: bool = False,
-) -> Scheme | None:
+) -> Optional[Scheme]:
     """Find a scheme using its unique ID."""
 
     for scheme in load_schemes(include_drafts):
