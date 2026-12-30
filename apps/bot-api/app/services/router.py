@@ -1,4 +1,3 @@
-
 import logging
 
 from app.schemas.messages import IncomingMessage
@@ -19,7 +18,7 @@ from app.services.mentor_demo import (
 
 from app.services.conversation_state import get_state
 
-from app.whatsapp.client import send_audio, send_text
+from app.whatsapp.client import send_audio, send_buttons, send_text
 from app.whatsapp.media import download_media
 
 
@@ -28,6 +27,10 @@ log = logging.getLogger("saathi.router")
 FALLBACK_REPLY = (
     "Kuch gadbad ho gayi, kripya dobara try karein."
 )
+
+
+# Entries waiting for Haan/Nahi. In memory until Role 3 stores them.
+_pending: dict[str, list] = {}
 
 
 async def handle_message(msg: IncomingMessage) -> None:
@@ -96,6 +99,20 @@ async def _handle_founder_words(
     text: str,
 ) -> None:
     """Shared path for typed and spoken messages."""
+
+    answer = text.strip().lower()
+
+    if msg.wa_id in _pending and answer in ("haan", "nahi"):
+        entries = _pending.pop(msg.wa_id)
+
+        if answer == "haan":
+            for tx in entries:
+                await ai.add_transaction(tx)
+            await _reply(msg, "लिख लिया।")
+        else:
+            await _reply(msg, "ठीक है, save नहीं किया। दोबारा बताइए।")
+
+        return
 
     # ----------------------------------------
     # Role 4: Mentor Handoff
@@ -200,22 +217,16 @@ async def _handle_founder_words(
     # Role 3: Transaction handling
     # ----------------------------------------
 
-    # TODO: Require confirmation before saving entries.
-
     if (
         u.intent in ("transaction", "confirm_no")
         and u.transactions
     ):
 
         if u.complete:
-
-            for tx in u.transactions:
-                await ai.add_transaction(tx)
-
-        await _reply(
-            msg,
-            u.reply,
-        )
+            _pending[msg.wa_id] = u.transactions
+            await _reply(msg, u.reply, buttons=["Haan", "Nahi"])
+        else:
+            await _reply(msg, u.reply)
 
     elif u.intent == "confirm_yes":
 
@@ -236,13 +247,14 @@ async def _handle_founder_words(
 async def _reply(
     msg: IncomingMessage,
     text: str,
+    buttons: list[str] | None = None,
 ) -> None:
-    """Send text and optionally a voice response."""
+    """Send text (or buttons) and optionally a voice response."""
 
-    await send_text(
-        msg.wa_id,
-        text,
-    )
+    if buttons:
+        await send_buttons(msg.wa_id, text, buttons)
+    else:
+        await send_text(msg.wa_id, text)
 
     if settings.voice_replies:
 

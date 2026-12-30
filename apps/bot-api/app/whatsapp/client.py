@@ -1,5 +1,7 @@
 import logging
+
 import httpx
+
 from app.config import settings
 
 log = logging.getLogger("saathi.whatsapp")
@@ -7,6 +9,7 @@ BASE = f"https://graph.facebook.com/{settings.graph_api_version}"
 
 # In dry-run mode, outgoing messages are stored here (useful for tests)
 OUTBOX: list[dict] = []
+
 
 async def send_text(to: str, body: str) -> dict:
     if settings.dry_run:
@@ -27,6 +30,7 @@ async def send_text(to: str, body: str) -> dict:
         r.raise_for_status()
         return r.json()
 
+
 async def upload_media(audio_bytes: bytes, mime_type: str = "audio/ogg") -> str:
     url = f"{BASE}/{settings.whatsapp_phone_number_id}/media"
     headers = {"Authorization": f"Bearer {settings.whatsapp_token}"}
@@ -36,6 +40,7 @@ async def upload_media(audio_bytes: bytes, mime_type: str = "audio/ogg") -> str:
         r = await client.post(url, headers=headers, data=data, files=files)
         r.raise_for_status()
         return r.json()["id"]
+
 
 async def send_audio(to: str, audio_bytes: bytes, mime_type: str = "audio/ogg") -> dict:
     if settings.dry_run:
@@ -51,6 +56,27 @@ async def send_audio(to: str, audio_bytes: bytes, mime_type: str = "audio/ogg") 
         "to": to,
         "type": "audio",
         "audio": {"id": media_id},
+    }
+    async with httpx.AsyncClient() as client:
+        r = await client.post(url, json=data, headers=headers)
+        r.raise_for_status()
+        return r.json()
+
+
+async def send_buttons(to: str, body: str, titles: list[str]) -> dict:
+    if settings.dry_run:
+        OUTBOX.append({"to": to, "body": body, "buttons": titles})
+        log.warning("[DRY RUN] to=%s body=%s buttons=%s", to, body, titles)
+        return {"dry_run": True}
+
+    url = f"{BASE}/{settings.whatsapp_phone_number_id}/messages"
+    headers = {"Authorization": f"Bearer {settings.whatsapp_token}"}
+    buttons = [{"type": "reply", "reply": {"id": t.lower(), "title": t}} for t in titles]
+    data = {
+        "messaging_product": "whatsapp",
+        "to": to,
+        "type": "interactive",
+        "interactive": {"type": "button", "body": {"text": body}, "action": {"buttons": buttons}},
     }
     async with httpx.AsyncClient() as client:
         r = await client.post(url, json=data, headers=headers)

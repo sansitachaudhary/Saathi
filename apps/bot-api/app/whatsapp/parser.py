@@ -1,5 +1,6 @@
 from app.schemas.messages import IncomingMessage
 
+
 def parse_webhook(payload: dict) -> list[IncomingMessage]:
     messages = []
     for entry in payload.get("entry", []):
@@ -18,5 +19,8 @@ def parse_webhook(payload: dict) -> list[IncomingMessage]:
                 elif mtype in ("audio", "image"):
                     msg.media_id = m[mtype]["id"]
                     msg.mime_type = m[mtype].get("mime_type")
+                if mtype == "interactive" and "button_reply" in m.get("interactive", {}):
+                    msg.type = "text"
+                    msg.text = m["interactive"]["button_reply"]["title"]
                 messages.append(msg)
     return messages
