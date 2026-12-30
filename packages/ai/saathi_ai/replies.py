@@ -1,10 +1,13 @@
 """Hindi read-backs and follow-up questions, built in code (not by the model) so the
 numbers she hears are exactly the numbers we save. Style follows
 docs/conversation-flows/03-digital-khata.md: max 2 short sentences, one question."""
+import json
 from datetime import date as Date, timedelta
 from typing import Optional
 
 from saathi_ai.models import Extraction, ExtractedTransaction
+
+ENTRIES_MARKER = "Entries so far: "
 
 UNCLEAR = "आवाज़ साफ़ नहीं आई। एक बार फिर बोलिए?"
 SAVED = "लिख लिया। कल की बिक्री भी बताना।"
@@ -65,6 +68,27 @@ def readback(extraction: Extraction, today: Optional[Date] = None) -> str:
             return q
     body = " और ".join(_describe(tx, today) for tx in txs)
     return f"मैंने लिखा: {body}। क्या ये सही है?"
+
+
+def conversation_context(extraction: Extraction, reply: str) -> str:
+    """What to pass as last_readback with her next message: Saathi's words plus the exact
+    entries, so a follow-up keeps the item, quantity, price and date already given."""
+    return f"{reply}\n{ENTRIES_MARKER}{extraction.model_dump_json(include={'transactions'})}"
+
+
+def keep_item_names(extraction: Extraction, context: Optional[str]) -> None:
+    """Reuse the Hindi item names from the earlier entries. The model sometimes garbles
+    item_hi when repeating an entry, and she would hear the garbled word."""
+    _, found, entries = (context or "").rpartition(ENTRIES_MARKER)
+    if not found:
+        return
+    try:
+        earlier = json.loads(entries)["transactions"]
+        names = {t["item"]: t["item_hi"] for t in earlier}
+    except (ValueError, KeyError, TypeError):
+        return
+    for tx in extraction.transactions:
+        tx.item_hi = names.get(tx.item, tx.item_hi)
 
 
 def readback_roman(extraction: Extraction) -> str:

@@ -31,10 +31,14 @@ ex.transactions      # list of ExtractedTransaction (type, item, quantity, unit_
 readback(ex)         # "एक पैकेट कितने का बिका?"
 ```
 
-Model: `gemini-3.6-flash` (free tier; override with `GEMINI_MODEL`), JSON output
+Model: `gemini-3.5-flash-lite` (free tier; override with `GEMINI_MODEL`), JSON output
 constrained to the Pydantic schema, temperature 0. `ExtractionError` is raised on
 API errors (including free-tier rate limits, 429), blocked or malformed output.
-The bot then replies with `UNCLEAR`.
+Overloads (5xx), dropped connections and calls over 10 seconds are tried up to 3 times.
+The bot then asks her to send the message again later.
+
+For follow-ups ("10 rupaye", "nahi, 14 packet"), pass
+`last_readback=conversation_context(previous_extraction, previous_reply)`.
 
 Privacy: on Gemini's free tier, Google may use requests to improve its products.
 Fine for testing with made-up phrases; use a paid key before real founders' data.

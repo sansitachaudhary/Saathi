@@ -5,11 +5,14 @@ USE_REAL_AI=true; otherwise they return fixed stub values so the bot runs and
 tests pass with no keys. The packages are imported lazily so bot-api does not
 depend on them in stub mode.
 """
+import logging
 from typing import Literal, Optional
 
 from pydantic import BaseModel
 
 from app.config import settings
+
+log = logging.getLogger("saathi.interfaces")
 
 
 class Transaction(BaseModel):
@@ -29,6 +32,7 @@ class Understanding(BaseModel):
     transactions: list[Transaction] = []
     reply: str
     complete: bool = True     # False while a price/amount is still missing
+    context: str = ""         # pass back as last_readback with her next message
 
 
 class NoSpeech(Exception):
@@ -36,6 +40,7 @@ class NoSpeech(Exception):
 
 
 UNCLEAR_REPLY = "आवाज़ साफ़ नहीं आई। एक बार फिर बोलिए?"
+BUSY_REPLY = "अभी जवाब देने में दिक्कत हो रही है। थोड़ी देर बाद फिर भेजिए।"
 
 
 # ---------- Role 2 ----------
@@ -58,21 +63,26 @@ async def understand(text: str, founder_id: str, last_readback: Optional[str] = 
         return Understanding(intent="transaction", transactions=[tx],
                              reply="Maine likha: sale 40 packet. Sahi hai?")  # stub
 
-    from saathi_ai import ExtractionError, extract, missing_question, readback
+    from saathi_ai import ExtractionError, conversation_context, extract, missing_question, readback
     try:
         ex = await extract(text, last_readback=last_readback,
-                           api_key=settings.gemini_api_key or None)
+                           api_key=settings.gemini_api_key or None,
+                           model=settings.gemini_model or None)
     except ExtractionError:
-        return Understanding(intent="other", reply=UNCLEAR_REPLY, complete=False)
+        log.exception("Could not understand a message")
+        return Understanding(intent="other", reply=BUSY_REPLY, complete=False)
 
     txs = [
         Transaction(founder_id=founder_id, type=t.type, item=t.item, quantity=t.quantity,
                     unit_price=t.unit_price, amount=t.amount, date=t.date, confidence=t.confidence)
         for t in ex.transactions
     ]
-    complete = not ex.needs_clarification and all(missing_question(t) is None for t in ex.transactions)
+    # Must match readback(): it asks for a missing price, or else asks "is this right?".
+    complete = all(missing_question(t) is None for t in ex.transactions)
     reply = readback(ex) if ex.transactions else ""
-    return Understanding(intent=ex.intent, transactions=txs, reply=reply, complete=complete)
+    context = conversation_context(ex, reply) if ex.transactions else ""
+    return Understanding(intent=ex.intent, transactions=txs, reply=reply,
+                         complete=complete, context=context)
 
 
 async def extract_transaction(text: str, founder_id: str) -> Transaction:

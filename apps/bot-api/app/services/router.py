@@ -16,6 +16,7 @@ from app.services.mentor_demo import (
     create_demo_handoff,
 )
 
+from app.services.confirmation import parse_confirmation
 from app.services.conversation_state import get_state
 
 from app.whatsapp.client import send_audio, send_buttons, send_text
@@ -31,6 +32,12 @@ FALLBACK_REPLY = (
 
 # Entries waiting for Haan/Nahi. In memory until Role 3 stores them.
 _pending: dict[str, list] = {}
+
+# What Saathi last asked or read back, with the entries so far, so that
+# "10 rupaye" or "nahi, 14 packet" can be understood. In memory, like _pending.
+_context: dict[str, str] = {}
+
+NOTHING_TO_SAVE = "अभी लिखने के लिए कुछ बाकी नहीं है। आज की बिक्री या खर्च बताइए।"
 
 
 async def handle_message(msg: IncomingMessage) -> None:
@@ -100,19 +107,18 @@ async def _handle_founder_words(
 ) -> None:
     """Shared path for typed and spoken messages."""
 
-    answer = text.strip().lower()
+    # A yes/no belongs to the ledger only when no other conversation is
+    # active; otherwise it answers that conversation's question.
+    if msg.wa_id in _pending and get_state(msg.wa_id).flow == "idle":
+        answer = parse_confirmation(text)
 
-    if msg.wa_id in _pending and answer in ("haan", "nahi"):
-        entries = _pending.pop(msg.wa_id)
+        if answer == "yes":
+            await _save_pending(msg)
+            return
 
-        if answer == "haan":
-            for tx in entries:
-                await ai.add_transaction(tx)
-            await _reply(msg, "लिख लिया।")
-        else:
-            await _reply(msg, "ठीक है, save नहीं किया। दोबारा बताइए।")
-
-        return
+        if answer == "no":
+            await _reject_pending(msg)
+            return
 
     # ----------------------------------------
     # Role 4: Mentor Handoff
@@ -179,6 +185,7 @@ async def _handle_founder_words(
     u = await ai.understand(
         text,
         founder_id=msg.wa_id,
+        last_readback=_context.get(msg.wa_id),
     )
 
     # AI-detected mentor request.
@@ -222,6 +229,10 @@ async def _handle_founder_words(
         and u.transactions
     ):
 
+        # Any earlier entry is replaced, so a later "haan" can't save the old one.
+        _pending.pop(msg.wa_id, None)
+        _context[msg.wa_id] = u.context
+
         if u.complete:
             _pending[msg.wa_id] = u.transactions
             await _reply(msg, u.reply, buttons=["Haan", "Nahi"])
@@ -230,10 +241,15 @@ async def _handle_founder_words(
 
     elif u.intent == "confirm_yes":
 
-        await _reply(
-            msg,
-            "लिख लिया। कल की बिक्री भी बताना।",
-        )
+        if _pending.get(msg.wa_id):
+            await _save_pending(msg)
+        else:
+            # Never say "saved" when nothing was.
+            await _reply(msg, NOTHING_TO_SAVE)
+
+    elif u.intent == "confirm_no" and msg.wa_id in _pending:
+
+        await _reject_pending(msg)
 
     else:
 
@@ -242,6 +258,31 @@ async def _handle_founder_words(
             u.reply or
             "ठीक है। आज की बिक्री या खर्च बताइए।",
         )
+
+
+async def _save_pending(msg: IncomingMessage) -> None:
+    """Save the confirmed entries, then tell the founder."""
+
+    entries = _pending[msg.wa_id]
+
+    # Drop each entry only once saved, so a failure can be retried with
+    # another "haan" without losing or repeating entries.
+    while entries:
+        await ai.add_transaction(entries[0])
+        entries.pop(0)
+
+    _pending.pop(msg.wa_id, None)
+    _context.pop(msg.wa_id, None)
+
+    await _reply(msg, "लिख लिया। कल की बिक्री भी बताना।")
+
+
+async def _reject_pending(msg: IncomingMessage) -> None:
+    """Drop the entries but keep the context, so "14 packet" can correct them."""
+
+    _pending.pop(msg.wa_id, None)
+
+    await _reply(msg, "ठीक है, save नहीं किया। दोबारा बताइए।")
 
 
 async def _reply(

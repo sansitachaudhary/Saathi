@@ -3,22 +3,32 @@
 Uses Google Gemini on its free tier. Note: on the free tier Google may use
 requests to improve its products; switch to a paid key before real founders' data.
 """
+import asyncio
 import logging
 import os
 from datetime import date as Date
 from typing import Optional
 
+import httpx
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import ValidationError
 
+from saathi_ai.item_names import replace_garbled_names
 from saathi_ai.models import Extraction
+from saathi_ai.replies import keep_item_names
 
 log = logging.getLogger("saathi.ai")
 
 # Free-tier model; override with GEMINI_MODEL if Google renames or retires it.
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")
+# gemini-3.6-flash took 10-20+ s per message when tested on 2026-12-30; this one took 1-7 s.
+MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+
+# The free tier often returns 503 "high demand" for a moment, so retry briefly.
+ATTEMPTS = 3
+TIMEOUT_S = 10.0
+RETRY_DELAY_S = 1.0
 
 SYSTEM_PROMPT = """\
 You read short WhatsApp messages from first-time micro-entrepreneurs in India \
@@ -42,6 +52,13 @@ hazaar 1000. "500 ka" / "500 rupaye" / "₹500" is an amount in rupees. "10 ka e
 - Dates: use the 'today' date you are given. "kal" in a past-tense message means yesterday, \
 "parson" means two days ago. No day mentioned means today.
 - Several entries in one message ("40 packet bike aur 2 kilo masala liya") become separate transactions.
+
+Follow-ups: you may be given Saathi's previous message and the entries so far.
+- If she answers Saathi's question ("10 rupaye" after "how much did one packet sell for?"), \
+intent is transaction: return ALL the entries so far with her answer filled in and the total worked out.
+- If she corrects an entry ("nahi, 14 packet"), intent is confirm_no: return ALL the entries so far with \
+only the corrected field changed. Keep the unit price and date, and work out the total again.
+- If she reports something new instead, ignore the entries so far and return only the new ones.
 
 Intent:
 - transaction: she is reporting a sale or expense.
@@ -77,7 +94,7 @@ def build_user_message(text: str, today: Date, last_readback: Optional[str] = No
     parts = [f"today: {today.isoformat()}"]
     if last_readback:
         # Lets the model resolve "haan" / "nahi, 14" against what Saathi just said.
-        parts.append(f"Saathi's previous read-back: {last_readback}")
+        parts.append(f"Saathi's previous message: {last_readback}")
     parts.append(f"<message>\n{text}\n</message>")
     return "\n".join(parts)
 
@@ -91,6 +108,29 @@ def generation_config() -> types.GenerateContentConfig:
     )
 
 
+async def _generate(client: genai.Client, model: str, contents: str) -> Optional[str]:
+    """Call Gemini, retrying overloads, dropped connections and slow responses."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            response = await asyncio.wait_for(
+                client.aio.models.generate_content(
+                    model=model, contents=contents, config=generation_config()),
+                TIMEOUT_S,
+            )
+            return response.text
+        except genai_errors.APIError as e:
+            # Not retried: 429 = free-tier limit used up; 4xx = bad key or retired model name.
+            error = ExtractionError(f"Gemini API error {e.code}: {e.message}")
+            if e.code < 500 or attempt == ATTEMPTS:
+                raise error from e
+        except (asyncio.TimeoutError, httpx.HTTPError) as e:
+            error = ExtractionError(f"Gemini unreachable or too slow ({type(e).__name__})")
+            if attempt == ATTEMPTS:
+                raise error from e
+        log.warning("%s; retrying (%d/%d)", error, attempt, ATTEMPTS)
+        await asyncio.sleep(RETRY_DELAY_S * attempt)
+
+
 async def extract(
     text: str,
     *,
@@ -98,21 +138,16 @@ async def extract(
     last_readback: Optional[str] = None,
     client: Optional[genai.Client] = None,
     api_key: Optional[str] = None,
+    model: Optional[str] = None,
 ) -> Extraction:
-    """Extract intent and transactions from one message. Raises ExtractionError on failure."""
+    """Extract intent and transactions from one message. Raises ExtractionError on failure.
+
+    For follow-ups, last_readback is conversation_context() from the previous message.
+    """
+    model = model or MODEL
     client = client or _default_client(api_key)
     today = today or Date.today()
-    try:
-        response = await client.aio.models.generate_content(
-            model=MODEL,
-            contents=build_user_message(text, today, last_readback),
-            config=generation_config(),
-        )
-    except genai_errors.APIError as e:
-        # 429 = free-tier rate limit; 400 = bad request (e.g. retired model name).
-        raise ExtractionError(f"Gemini API error {e.code}: {e.message}") from e
-
-    raw = response.text
+    raw = await _generate(client, model, build_user_message(text, today, last_readback))
     if not raw:
         raise ExtractionError("Gemini returned no text (blocked or empty)")
     try:
@@ -120,5 +155,8 @@ async def extract(
     except ValidationError as e:
         raise ExtractionError("Gemini output did not match the schema") from e
 
-    log.info("extract model=%s intent=%s n_tx=%d", MODEL, result.intent, len(result.transactions))
+    replace_garbled_names(result, text)
+    keep_item_names(result, last_readback)
+
+    log.info("extract model=%s intent=%s n_tx=%d", model, result.intent, len(result.transactions))
     return result

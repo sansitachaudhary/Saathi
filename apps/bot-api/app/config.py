@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     # (GEMINI_API_KEY and SARVAM_API_KEY).
     use_real_ai: bool = False
     gemini_api_key: str = ""
+    gemini_model: str = ""        # empty = the default in packages/ai
     sarvam_api_key: str = ""
     voice_replies: bool = False   # also send each reply as audio (TTS)
 

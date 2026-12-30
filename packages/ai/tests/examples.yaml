@@ -5,22 +5,22 @@
   intent: transaction
   needs_clarification: true        # no price
   transactions:
-    - {type: sale, item: packet, quantity: 40, amount: null, date: "2026-12-21"}
+    - {type: sale, item: packet, item_hi: पैकेट, quantity: 40, amount: null, date: "2026-12-21"}
 
 - text: "aaj 40 packet bike, 10 rupaye ka ek"
   intent: transaction
   transactions:
-    - {type: sale, item: packet, quantity: 40, unit_price: 10, amount: 400, date: "2026-12-21"}
+    - {type: sale, item: packet, item_hi: पैकेट, quantity: 40, unit_price: 10, amount: 400, date: "2026-12-21"}
 
 - text: "आटा 500 का लिया"
   intent: transaction
   transactions:
-    - {type: expense, item: atta, amount: 500, date: "2026-12-21"}
+    - {type: expense, item: atta, item_hi: आटा, amount: 500, date: "2026-12-21"}
 
 - text: "kal 25 packet beche 12 wala"
   intent: transaction
   transactions:
-    - {type: sale, item: packet, quantity: 25, unit_price: 12, amount: 300, date: "2026-12-20"}
+    - {type: sale, item: packet, item_hi: पैकेट, quantity: 25, unit_price: 12, amount: 300, date: "2026-12-20"}
 
 - text: "das kilo urad dal liya 1200 rupaye ka aur gas cylinder bhara 900"
   intent: transaction
@@ -47,7 +47,7 @@
   last_readback: "मैंने लिखा: आज 40 पैकेट बिके। क्या ये सही है?"
   intent: confirm_no
   transactions:
-    - {type: sale, item: packet, quantity: 14}
+    - {type: sale, item: packet, item_hi: पैकेट, quantity: 14}
 
 - text: "mujhe kisi se baat karni hai"
   intent: handoff
@@ -65,3 +65,35 @@
   intent: transaction
   transactions:
     - {type: expense, amount: 2000}
+
+# Follow-ups: last_readback is what conversation_context() builds.
+- text: "10 rupaye"
+  last_readback: |-
+    एक पैकेट कितने का बिका?
+    Entries so far: {"transactions":[{"type":"sale","item":"packet","item_hi":"पैकेट","quantity":40.0,"unit":"packet","unit_price":null,"amount":null,"date":"2026-12-20","confidence":0.9}]}
+  intent: transaction
+  transactions:
+    - {type: sale, item: packet, item_hi: पैकेट, quantity: 40, unit_price: 10, amount: 400, date: "2026-12-20"}
+
+- text: "नहीं, 14 पैकेट"
+  last_readback: |-
+    मैंने लिखा: कल 40 पैकेट बिके, 10 रुपये का एक, कुल 400 रुपये। क्या ये सही है?
+    Entries so far: {"transactions":[{"type":"sale","item":"packet","item_hi":"पैकेट","quantity":40.0,"unit":"packet","unit_price":10.0,"amount":400.0,"date":"2026-12-20","confidence":0.9}]}
+  intent: confirm_no
+  transactions:
+    - {type: sale, item: packet, item_hi: पैकेट, quantity: 14, unit_price: 10, amount: 140, date: "2026-12-20"}
+
+- text: "haan likh lo"
+  last_readback: |-
+    मैंने लिखा: आज 40 पैकेट बिके, 10 रुपये का एक, कुल 400 रुपये। क्या ये सही है?
+    Entries so far: {"transactions":[{"type":"sale","item":"packet","item_hi":"पैकेट","quantity":40.0,"unit":"packet","unit_price":10.0,"amount":400.0,"date":"2026-12-21","confidence":0.9}]}
+  intent: confirm_yes
+  transactions: []
+
+- text: "aaj aata 500 ka liya"
+  last_readback: |-
+    एक पैकेट कितने का बिका?
+    Entries so far: {"transactions":[{"type":"sale","item":"packet","item_hi":"पैकेट","quantity":40.0,"unit":"packet","unit_price":null,"amount":null,"date":"2026-12-21","confidence":0.9}]}
+  intent: transaction
+  transactions:
+    - {type: expense, item: atta, item_hi: आटा, amount: 500, date: "2026-12-21"}
