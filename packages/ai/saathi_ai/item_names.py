@@ -2,13 +2,28 @@
 
 Gemini sometimes returns nonsense for item_hi ("packet" -> "डलीन") while every other field
 is right. She would hear that word, so item_hi is kept only if it sounds like the item or
-something she said. Otherwise the plain Roman name is read back: "40 packet बिके".
+something she said. Otherwise a known spelling is used, or the plain Roman name is read back.
 """
 import re
 import unicodedata
 from difflib import SequenceMatcher
 
 from saathi_ai.models import Extraction
+
+# Correct spellings for the items she is most likely to mention.
+_COMMON = {
+    "packet": "पैकेट", "papad": "पापड़", "achar": "अचार", "atta": "आटा", "besan": "बेसन", "maida": "मैदा",
+    "chawal": "चावल", "dal": "दाल", "urad dal": "उड़द दाल", "masala": "मसाला", "tel": "तेल", "ghee": "घी",
+    "chini": "चीनी", "namak": "नमक", "doodh": "दूध", "sabzi": "सब्ज़ी", "tiffin": "टिफिन", "kirana": "किराना",
+    "gas": "गैस", "gas cylinder": "गैस सिलेंडर", "bijli": "बिजली", "kiraya": "किराया", "kapda": "कपड़ा",
+    "blouse": "ब्लाउज़", "dibba": "डिब्बा", "plastic": "प्लास्टिक", "packing": "पैकिंग", "saamaan": "सामान",
+}
+
+
+def hindi_name(item: str) -> str:
+    """The item in Devanagari if it is a common one, otherwise unchanged."""
+    return _COMMON.get(item.strip().lower(), item)
+
 
 _DEVANAGARI = {
     **dict.fromkeys("कख", "k"), **dict.fromkeys("गघ", "g"), **dict.fromkeys("चछ", "c"),
@@ -48,4 +63,4 @@ def is_plausible(item_hi: str, item: str, message: str) -> bool:
 def replace_garbled_names(extraction: Extraction, message: str) -> None:
     for tx in extraction.transactions:
         if not is_plausible(tx.item_hi, tx.item, message):
-            tx.item_hi = tx.item
+            tx.item_hi = hindi_name(tx.item)

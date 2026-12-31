@@ -74,7 +74,13 @@ def bot(monkeypatch):
     async def add_transaction(entry):
         b.saved.append(entry)
         transaction_id = f"tx-{len(b.saved)}"
-        b.pending.append((transaction_id, "business-1"))
+        row = (
+            transaction_id, "business-1",
+            "income" if entry.type == "sale" else "expense",
+            entry.amount, entry.quantity, entry.item, None, "pending",
+        )
+        b.pending.append(row)
+        return row
 
     async def get_pending_transactions(founder_id):
         return list(b.pending)
@@ -99,13 +105,15 @@ def bot(monkeypatch):
     monkeypatch.setattr(ai, "confirm_transaction", confirm_transaction)
     monkeypatch.setattr(ai, "reject_transaction", reject_transaction)
 
-    router._context.clear()
-    clear_state(WA)
+    def reset():
+        router._context.clear()
+        router._waiting.clear()
+        router._asked.clear()
+        clear_state(WA)
 
+    reset()
     yield b
-
-    router._context.clear()
-    clear_state(WA)
+    reset()
 
 
 @pytest.mark.parametrize("text", [
@@ -238,6 +246,128 @@ async def test_missing_price_answer_gets_earlier_entry_as_context(bot):
 
     assert len(bot.confirmed) == 1
     assert bot.pending == []
+
+
+def two_entries():
+    return ai.Understanding(
+        intent="transaction",
+        transactions=[
+            tx(),
+            ai.Transaction(founder_id=WA, type="expense", item="atta", amount=500),
+        ],
+        reply="both?",
+    )
+
+
+async def test_two_entries_in_one_message_are_confirmed_together(bot):
+    bot.replies["two"] = two_entries()
+
+    assert await bot.say("two") == "both?"
+    assert SAVED in await bot.say("haan")
+    assert len(bot.confirmed) == 2
+    assert bot.pending == []
+
+
+async def test_no_to_two_entries_rejects_both(bot):
+    bot.replies["two"] = two_entries()
+
+    await bot.say("two")
+    await bot.say("nahi")
+
+    assert len(bot.rejected) == 2
+    assert bot.pending == []
+
+
+async def test_unanswered_sale_is_read_back_with_the_next_one(bot):
+    bot.replies["second"] = sale(5, 50)
+
+    await bot.say("sale")
+    reply = await bot.say("second")
+
+    assert "400" in reply and "50" in reply
+    await bot.say("haan")
+    assert len(bot.confirmed) == 2
+    assert bot.pending == []
+
+
+async def test_correction_replaces_the_entry(bot):
+    bot.replies["nahi, 14 packet"] = sale(14, 140, intent="confirm_no")
+
+    await bot.say("sale")
+    await bot.say("nahi, 14 packet")
+
+    assert bot.rejected == [("tx-1", "business-1")]
+    await bot.say("haan")
+    assert bot.confirmed == [("tx-2", "business-1")]
+    assert bot.pending == []
+
+
+async def test_failed_correction_keeps_the_original(bot, monkeypatch):
+    bot.replies["nahi, 14 packet"] = sale(14, 140, intent="confirm_no")
+    await bot.say("sale")
+
+    async def broken(entry):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(ai, "add_transaction", broken)
+    await bot.say("nahi, 14 packet")
+
+    assert bot.rejected == []
+    assert len(bot.pending) == 1
+
+
+async def test_half_saved_message_is_undone(bot, monkeypatch):
+    bot.replies["two"] = two_entries()
+    working = ai.add_transaction
+
+    async def fails_on_second(entry):
+        if entry.type == "expense":
+            raise RuntimeError("db down")
+        return await working(entry)
+
+    monkeypatch.setattr(ai, "add_transaction", fails_on_second)
+    await bot.say("two")
+
+    assert bot.pending == []
+
+
+async def test_correcting_an_unpriced_entry_leaves_the_earlier_one(bot):
+    unpriced = sale(9, None)
+    unpriced.complete = False
+    bot.replies["no price"] = unpriced
+    bot.replies["nahi, 8"] = sale(8, 80, intent="confirm_no")
+
+    await bot.say("sale")
+    await bot.say("no price")
+    reply = await bot.say("nahi, 8")
+
+    assert bot.rejected == []
+    assert "400" in reply and "80" in reply
+
+
+async def test_after_restart_several_entries_are_read_back_first(bot):
+    bot.replies["two"] = two_entries()
+    await bot.say("two")
+    router._waiting.clear()
+    router._asked.clear()
+
+    reply = await bot.say("haan")
+    assert "atta" in reply and "400" in reply
+    assert bot.confirmed == []
+
+    await bot.say("haan")
+    assert len(bot.confirmed) == 2
+
+
+async def test_real_ai_read_back_lists_every_entry(monkeypatch):
+    pytest.importorskip("saathi_ai")
+    monkeypatch.setattr(ai.settings, "use_real_ai", True)
+    row = ("id", "b", "expense", 500, None, "atta", "2026-12-21", "pending")
+
+    reply, context = ai.read_back([tx(), ai.transaction_from_row(row, WA)])
+
+    assert "400" in reply and "500" in reply and "सही है" in reply
+    assert '"amount":500' in context
 
 
 async def test_yes_inside_another_conversation_is_not_a_ledger_yes(bot, monkeypatch):

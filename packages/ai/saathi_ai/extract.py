@@ -7,13 +7,13 @@ import asyncio
 import logging
 import os
 from datetime import date as Date
-from typing import Optional
+from typing import Optional, TypeVar
 
 import httpx2
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from saathi_ai.item_names import replace_garbled_names
 from saathi_ai.models import Extraction
@@ -66,7 +66,9 @@ Intent:
 - confirm_no: she says the read-back was wrong ("nahi", "galat", "nahi 14 packet"). \
 If she gives the corrected value, also return the corrected transaction(s).
 - handoff: she wants to talk to a real person ("kisi se baat karni hai", "mentor", "insaan se").
-- question: she asks Saathi something about her business, prices, schemes or loans.
+- weekly_report: she asks for her own totals or summary ("is hafte ka hisaab batao", "kitna kamaya").
+- start_business: she wants to start a new business or describes an idea for one ("papad ka kaam shuru karna hai"). Put what she wants to make or sell in business_idea, or leave it empty.
+- question: she asks Saathi something else about her business, prices, schemes or loans.
 - other: greetings, thanks, complaints, or anything not covered.
 For any intent other than transaction or confirm_no, return no transactions.
 
@@ -99,23 +101,25 @@ def build_user_message(text: str, today: Date, last_readback: Optional[str] = No
     return "\n".join(parts)
 
 
-def generation_config() -> types.GenerateContentConfig:
+def generation_config(system_prompt: str = SYSTEM_PROMPT,
+                      schema: type[BaseModel] = Extraction) -> types.GenerateContentConfig:
     return types.GenerateContentConfig(
-        system_instruction=SYSTEM_PROMPT,
+        system_instruction=system_prompt,
         response_mime_type="application/json",
-        response_json_schema=Extraction.model_json_schema(),
+        response_json_schema=schema.model_json_schema(),
         temperature=0,
     )
 
 
-async def _generate(client: genai.Client, model: str, contents: str) -> Optional[str]:
+async def _generate(client: genai.Client, model: str, contents,
+                    config: types.GenerateContentConfig, timeout: float) -> Optional[str]:
     """Call Gemini, retrying overloads, dropped connections and slow responses."""
     for attempt in range(1, ATTEMPTS + 1):
         try:
             response = await asyncio.wait_for(
                 client.aio.models.generate_content(
-                    model=model, contents=contents, config=generation_config()),
-                TIMEOUT_S,
+                    model=model, contents=contents, config=config),
+                timeout,
             )
             return response.text
         except genai_errors.APIError as e:
@@ -131,6 +135,30 @@ async def _generate(client: genai.Client, model: str, contents: str) -> Optional
         await asyncio.sleep(RETRY_DELAY_S * attempt)
 
 
+T = TypeVar("T", bound=BaseModel)
+
+
+async def ask_model(
+    contents,
+    system_prompt: str,
+    schema: type[T],
+    *,
+    client: Optional[genai.Client] = None,
+    api_key: Optional[str] = None,
+    model: Optional[str] = None,
+    timeout: Optional[float] = None,
+) -> T:
+    """One Gemini request answered in the given shape. Raises ExtractionError on failure."""
+    raw = await _generate(client or _default_client(api_key), model or MODEL, contents,
+                          generation_config(system_prompt, schema), timeout or TIMEOUT_S)
+    if not raw:
+        raise ExtractionError("Gemini returned no text (blocked or empty)")
+    try:
+        return schema.model_validate_json(raw)
+    except ValidationError as e:
+        raise ExtractionError("Gemini output did not match the schema") from e
+
+
 async def extract(
     text: str,
     *,
@@ -144,19 +172,12 @@ async def extract(
 
     For follow-ups, last_readback is conversation_context() from the previous message.
     """
-    model = model or MODEL
-    client = client or _default_client(api_key)
-    today = today or Date.today()
-    raw = await _generate(client, model, build_user_message(text, today, last_readback))
-    if not raw:
-        raise ExtractionError("Gemini returned no text (blocked or empty)")
-    try:
-        result = Extraction.model_validate_json(raw)
-    except ValidationError as e:
-        raise ExtractionError("Gemini output did not match the schema") from e
+    result = await ask_model(
+        build_user_message(text, today or Date.today(), last_readback), SYSTEM_PROMPT, Extraction,
+        client=client, api_key=api_key, model=model)
 
     replace_garbled_names(result, text)
     keep_item_names(result, last_readback)
 
-    log.info("extract model=%s intent=%s n_tx=%d", model, result.intent, len(result.transactions))
+    log.info("extract model=%s intent=%s n_tx=%d", model or MODEL, result.intent, len(result.transactions))
     return result

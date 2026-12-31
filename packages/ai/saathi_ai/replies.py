@@ -14,7 +14,7 @@ SAVED = "लिख लिया। कल की बिक्री भी ब�
 
 
 def _num(x: float) -> str:
-    return str(int(x)) if float(x).is_integer() else f"{x:g}"
+    return f"{x:.2f}".rstrip("0").rstrip(".")
 
 
 def _day_word(iso: str, today: Date) -> str:
@@ -26,7 +26,8 @@ def _day_word(iso: str, today: Date) -> str:
         return "आज"
     if d == today - timedelta(days=1):
         return "कल"
-    return f"{d.day}/{d.month} को"
+    year = f"/{d.year}" if d.year != today.year else ""
+    return f"{d.day}/{d.month}{year} को"
 
 
 def missing_question(tx: ExtractedTransaction) -> Optional[str]:

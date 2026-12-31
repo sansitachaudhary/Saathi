@@ -18,6 +18,7 @@ from app.services.mentor_demo import (
     create_demo_handoff,
 )
 
+from app.services.business_flow import handle_business_flow, start_business_flow
 from app.services.confirmation import parse_confirmation
 from app.services.conversation_state import get_state
 
@@ -39,6 +40,12 @@ FALLBACK_REPLY = (
 
 # Stores the latest read-back context for each founder.
 _context: dict[str, str] = {}
+
+# Entries waiting for her yes or no: {founder: {transaction id: entry}}.
+_waiting: dict[str, dict[str, ai.Transaction]] = {}
+
+# The ids Saathi read back in its last question. "Haan" applies only to these.
+_asked: dict[str, set[str]] = {}
 
 
 async def handle_message(msg: IncomingMessage) -> None:
@@ -118,6 +125,18 @@ async def _handle_founder_words(
         if answer in ("yes", "no"):
             await _resolve_pending(msg, answer)
             return
+
+    # ----------------------------------------
+    # Role 2: Business-in-a-Box
+    # ----------------------------------------
+
+    business = await handle_business_flow(msg.wa_id, text)
+
+    if business is not None:
+        if business.plan:
+            await send_text(msg.wa_id, business.plan)
+        await _reply(msg, business.say)
+        return
 
     # ----------------------------------------
     # Role 4: Mentor Handoff
@@ -217,29 +236,26 @@ async def _handle_founder_words(
 
         return
 
+    if u.intent == "start_business" and get_state(msg.wa_id).flow == "idle":
+        await _reply(msg, start_business_flow(msg.wa_id, u.business_idea).say)
+        return
+
+    if u.intent == "weekly_report":
+        await _reply(msg, await ai.weekly_report(msg.wa_id))
+        return
+
     # ----------------------------------------
     # Role 3: Transaction handling
     # ----------------------------------------
 
-    if u.intent == "transaction" and u.transactions:
+    if u.transactions and u.intent in ("transaction", "confirm_no"):
 
-        _context[msg.wa_id] = u.context
-
-        if u.complete:
-
-            # Save transactions as pending in the database.
-            for tx in u.transactions:
-                await ai.add_transaction(tx)
-
-            # Ask founder to confirm or reject.
-            await _reply(
-                msg,
-                u.reply,
-                buttons=["Haan", "Nahi"],
-            )
-
-        else:
-            await _reply(msg, u.reply)
+        # "nahi, 14 packet": the corrected entries replace the ones just read back.
+        await _record_entries(
+            msg,
+            u,
+            replace=u.intent == "confirm_no",
+        )
 
     elif u.intent in ("confirm_yes", "confirm_no"):
 
@@ -260,17 +276,91 @@ async def _handle_founder_words(
         )
 
 
+async def _record_entries(
+    msg: IncomingMessage,
+    u: ai.Understanding,
+    replace: bool,
+) -> None:
+    """Save new or corrected entries as pending, then ask her to confirm."""
+
+    old = _asked.get(msg.wa_id, set()) if replace else set()
+    saved = {}
+
+    if u.complete:
+        try:
+            for tx in u.transactions:
+                row = await ai.add_transaction(tx)
+                saved[str(row[0])] = tx
+        except Exception:
+            # She will be asked to send it again, so don't leave half of it behind.
+            await _reject(msg, set(saved))
+            raise
+
+    if old:
+        await _reject(msg, old)
+
+    waiting = _waiting.setdefault(msg.wa_id, {})
+
+    if not u.complete:
+        # Still missing a price, so nothing has been read back yet.
+        _asked.pop(msg.wa_id, None)
+        _context[msg.wa_id] = u.context
+        await _reply(msg, u.reply)
+        return
+
+    if waiting:
+        # An earlier entry was never answered: confirm everything together.
+        waiting.update(saved)
+        await _ask(msg)
+        return
+
+    waiting.update(saved)
+    _asked[msg.wa_id] = set(waiting)
+    _context[msg.wa_id] = u.context
+    await _reply(msg, u.reply, buttons=["Haan", "Nahi"])
+
+
+async def _ask(msg: IncomingMessage) -> None:
+    """Read back every waiting entry and ask for one yes or no."""
+
+    waiting = _waiting[msg.wa_id]
+    reply, context = ai.read_back(list(waiting.values()))
+    _asked[msg.wa_id] = set(waiting)
+    _context[msg.wa_id] = context
+    await _reply(msg, reply, buttons=["Haan", "Nahi"])
+
+
+async def _reject(msg: IncomingMessage, ids: set[str]) -> None:
+    """Reject those of these entries that are still pending."""
+
+    if not ids:
+        return
+
+    for row in await ai.get_pending_transactions(msg.wa_id):
+        if str(row[0]) in ids:
+            await ai.reject_transaction(
+                transaction_id=row[0],
+                business_id=row[1],
+                founder_id=msg.wa_id,
+            )
+
+    for transaction_id in ids:
+        _waiting.get(msg.wa_id, {}).pop(transaction_id, None)
+
+
 async def _resolve_pending(
     msg: IncomingMessage,
     answer: str,
 ) -> None:
-    """Confirm or reject a pending database transaction."""
+    """Confirm or reject the entries she was just asked about."""
 
     pending = await ai.get_pending_transactions(
         msg.wa_id
     )
 
     if not pending:
+        _waiting.pop(msg.wa_id, None)
+        _asked.pop(msg.wa_id, None)
         await _reply(
             msg,
             "Koi pending transaction nahi mila. "
@@ -278,38 +368,50 @@ async def _resolve_pending(
         )
         return
 
-    if len(pending) > 1:
-        await _reply(
-            msg,
-            "Aapke paas multiple pending transactions hain. "
-            "Please resolve them one at a time.",
-        )
-        return
+    asked = _asked.get(msg.wa_id, set())
+    entries = [row for row in pending if str(row[0]) in asked]
 
-    entry = pending[0]
+    if not entries and len(pending) == 1:
+        entries = pending
 
-    if answer == "yes":
+    if entries:
 
-        await ai.confirm_transaction(
-            transaction_id=entry[0],
-            business_id=entry[1],
-            founder_id=msg.wa_id,
+        act = (
+            ai.confirm_transaction
+            if answer == "yes"
+            else ai.reject_transaction
         )
 
-        await _reply(msg, "लिख लिया।")
+        for row in entries:
+            await act(
+                transaction_id=row[0],
+                business_id=row[1],
+                founder_id=msg.wa_id,
+            )
 
-    else:
-
-        await ai.reject_transaction(
-            transaction_id=entry[0],
-            business_id=entry[1],
-            founder_id=msg.wa_id,
-        )
+        _asked.pop(msg.wa_id, None)
+        _context.pop(msg.wa_id, None)
 
         await _reply(
             msg,
-            "ठीक है, save नहीं किया। दोबारा बताइए।",
+            "लिख लिया।"
+            if answer == "yes"
+            else "ठीक है, save नहीं किया। दोबारा बताइए।",
         )
+
+    # Anything she was not just asked about (for example after a restart)
+    # is read back before it can be confirmed.
+    done = {str(row[0]) for row in entries}
+    known = _waiting.get(msg.wa_id, {})
+    _waiting[msg.wa_id] = {
+        str(row[0]): known.get(str(row[0]))
+        or ai.transaction_from_row(row, msg.wa_id)
+        for row in pending
+        if str(row[0]) not in done
+    }
+
+    if _waiting[msg.wa_id]:
+        await _ask(msg)
 
 
 async def _reply(
@@ -347,11 +449,13 @@ async def _reply(
 
 
 async def _handle_image(msg: IncomingMessage) -> None:
-    """Acknowledge incoming images."""
+    """Read a bill photo and ask her to confirm its total."""
 
-    # TODO: Extract transactions from receipts.
+    image, mime = await download_media(msg.media_id)
+    u = await ai.read_bill(image, mime, msg.wa_id)
 
-    await send_text(
-        msg.wa_id,
-        "Image received",
-    )
+    if u.transactions:
+        await _record_entries(msg, u, replace=False)
+    else:
+        await _reply(msg, u.reply)
+

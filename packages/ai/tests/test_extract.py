@@ -136,4 +136,4 @@ async def test_garbled_hindi_name_is_replaced_in_follow_ups():
     # Without usable earlier entries, the plain name is used.
     for context in (None, "सही है?", "Entries so far: not json"):
         out = await extract("x", last_readback=context, client=client)
-        assert out.transactions[0].item_hi == "packet"
+        assert out.transactions[0].item_hi == "पैकेट"

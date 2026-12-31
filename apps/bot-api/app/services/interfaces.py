@@ -16,6 +16,7 @@ from app.config import settings
 log = logging.getLogger("saathi.interfaces")
 
 from packages.db.ledger.businesses import get_default_business
+from packages.db.ledger.summaries import generate_weekly_report
 
 from packages.db.ledger.transactions import (
     add_transaction as save_transaction,
@@ -24,12 +25,16 @@ from packages.db.ledger.transactions import (
 )
 from packages.db.ledger.transactions import (
     get_pending_transactions as fetch_pending_transactions,
+    get_transactions as fetch_transactions,
 )
+
 class Transaction(BaseModel):
     founder_id: str
     type: str                 # "sale" or "expense"
     item: Optional[str] = None
+    item_hi: Optional[str] = None   # Hindi name, for reading back
     quantity: Optional[float] = None
+    unit: Optional[str] = None
     unit_price: Optional[float] = None
     amount: Optional[float] = None
     date: Optional[str] = None
@@ -38,10 +43,12 @@ class Transaction(BaseModel):
 
 class Understanding(BaseModel):
     """What the founder's message means, plus the reply Saathi should send."""
-    intent: Literal["transaction", "confirm_yes", "confirm_no", "question", "handoff", "other"]
+    intent: Literal["transaction", "confirm_yes", "confirm_no", "question", "handoff",
+                    "weekly_report", "start_business", "other"]
     transactions: list[Transaction] = []
     reply: str
     complete: bool = True     # False while a price/amount is still missing
+    business_idea: str = ""   # for start_business, if she already said what
     context: str = ""         # pass back as last_readback with her next message
 
 
@@ -73,7 +80,7 @@ async def understand(text: str, founder_id: str, last_readback: Optional[str] = 
         return Understanding(intent="transaction", transactions=[tx],
                              reply="Maine likha: sale 40 packet. Sahi hai?")  # stub
 
-    from saathi_ai import ExtractionError, conversation_context, extract, missing_question, readback
+    from saathi_ai import ExtractionError, extract
     try:
         ex = await extract(text, last_readback=last_readback,
                            api_key=settings.gemini_api_key or None,
@@ -82,9 +89,13 @@ async def understand(text: str, founder_id: str, last_readback: Optional[str] = 
         log.exception("Could not understand a message")
         return Understanding(intent="other", reply=BUSY_REPLY, complete=False)
 
+    return _understanding(ex, founder_id)
+
+
+def _understanding(ex, founder_id: str) -> Understanding:
+    from saathi_ai import conversation_context, missing_question, readback
     txs = [
-        Transaction(founder_id=founder_id, type=t.type, item=t.item, quantity=t.quantity,
-                    unit_price=t.unit_price, amount=t.amount, date=t.date, confidence=t.confidence)
+        Transaction(founder_id=founder_id, **t.model_dump())
         for t in ex.transactions
     ]
     # Must match readback(): it asks for a missing price, or else asks "is this right?".
@@ -92,7 +103,77 @@ async def understand(text: str, founder_id: str, last_readback: Optional[str] = 
     reply = readback(ex) if ex.transactions else ""
     context = conversation_context(ex, reply) if ex.transactions else ""
     return Understanding(intent=ex.intent, transactions=txs, reply=reply,
-                         complete=complete, context=context)
+                         complete=complete, context=context,
+                         business_idea=ex.business_idea or "")
+
+
+async def read_bill(image: bytes, mime_type: str, founder_id: str) -> Understanding:
+    """One entry for the bill's total, or intent "other" with a reply if it can't be read."""
+    if not settings.use_real_ai:
+        return Understanding(intent="other", reply="Image received", complete=False)  # stub
+    from saathi_ai import UNREADABLE_BILL, ExtractionError, read_bill as gemini_read_bill
+    try:
+        ex = await gemini_read_bill(image, mime_type, api_key=settings.gemini_api_key or None,
+                                    model=settings.gemini_model or None)
+    except ExtractionError:
+        log.exception("Could not read a bill photo")
+        return Understanding(intent="other", reply=BUSY_REPLY, complete=False)
+    if ex is None:
+        return Understanding(intent="other", reply=UNREADABLE_BILL, complete=False)
+    return _understanding(ex, founder_id)
+
+
+async def make_business_plan(idea: str, place: str, money: str, skills: str) -> Optional[tuple[str, str]]:
+    """The written start plan and tomorrow's task, or None if the AI is unavailable."""
+    if not settings.use_real_ai:
+        return f"Plan: {idea}", "kal ka kaam"  # stub
+    from saathi_ai import ExtractionError, make_plan, plan_text
+    try:
+        plan = await make_plan(idea, place, money, skills, api_key=settings.gemini_api_key or None,
+                               model=settings.gemini_model or None)
+    except ExtractionError:
+        log.exception("Could not make a business plan")
+        return None
+    return plan_text(plan), plan.weeks[0][0]
+
+
+def transaction_from_row(row, founder_id: str) -> Transaction:
+    """A pending database row (see get_pending_transactions) as a Transaction."""
+    _, _, kind, amount, quantity, description, day, *_ = row
+    return Transaction(
+        founder_id=founder_id,
+        type="sale" if kind == "income" else "expense",
+        item=description,
+        quantity=None if quantity is None else float(quantity),
+        amount=float(amount),
+        date=str(day) if day else None,
+    )
+
+
+def read_back(transactions: list[Transaction]) -> tuple[str, str]:
+    """Ask her to confirm these entries together. Returns (reply, context), where
+    context is the last_readback for her next message."""
+    if not settings.use_real_ai:
+        body = " aur ".join(
+            " ".join(str(x) for x in (t.type, t.quantity, t.item, t.amount) if x is not None)
+            for t in transactions)
+        return f"Maine likha: {body}. Sahi hai?", ""  # stub
+
+    from datetime import date
+    from saathi_ai import Extraction, conversation_context, hindi_name, readback
+    ex = Extraction.model_validate({
+        "intent": "transaction",
+        "needs_clarification": False,
+        "transactions": [
+            {**t.model_dump(exclude={"founder_id"}),
+             "item": t.item or "saamaan",
+             "item_hi": t.item_hi or hindi_name(t.item or "saamaan"),
+             "date": t.date or date.today().isoformat()}
+            for t in transactions
+        ],
+    })
+    reply = readback(ex)
+    return reply, conversation_context(ex, reply)
 
 
 async def extract_transaction(text: str, founder_id: str) -> Transaction:
@@ -114,9 +195,9 @@ async def synthesize(text: str, language: str = "hi-IN") -> tuple[bytes, str]:
 # ---------- Role 3 implements this ----------
 
 
-async def add_transaction(tx: Transaction) -> None:
+async def add_transaction(tx: Transaction) -> tuple:
     """
-    Save an AI-extracted transaction as pending.
+    Save an AI-extracted transaction as pending. Returns the saved row (id first).
 
     The founder's WhatsApp number is resolved to their
     database UUID, and their business is selected.
@@ -233,3 +314,28 @@ async def get_pending_transactions(founder_phone: str):
     )
 
     return transactions
+
+
+async def weekly_report(founder_phone: str) -> str:
+    """This week's sales, expenses and one tip, from confirmed entries only.
+    Also saves the week's totals in weekly_reports."""
+    if not settings.use_real_ai:
+        return "Is hafte ka hisaab"  # stub
+
+    from datetime import date
+    from saathi_ai import weekly_message
+
+    result = get_default_business(founder_phone)
+    if result["status"] != "selected":
+        raise ValueError("Could not resolve founder's business.")
+    founder_id, business_id = result["founder"][0], result["business"][0]
+
+    generate_weekly_report(business_id=business_id, founder_id=founder_id)
+
+    # Columns in table order; see packages/db/migrations/001_initial_schema.sql.
+    entries = [
+        {"type": "sale" if kind == "income" else "expense", "item": item, "amount": amount, "date": day}
+        for _, _, kind, amount, _, item, day, status, *_ in fetch_transactions(business_id, founder_id)
+        if status == "confirmed"
+    ]
+    return weekly_message(entries, date.today())

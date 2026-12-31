@@ -8,6 +8,8 @@ Intent = Literal[
     "confirm_yes",  # "haan", "sahi hai" after a read-back
     "confirm_no",   # "nahi", usually with a correction
     "question",     # a business question for Saathi (not a ledger entry)
+    "weekly_report",   # "is hafte ka hisaab batao"
+    "start_business",  # wants to start something new: "papad ka kaam shuru karna hai"
     "handoff",      # wants to talk to a person ("mujhe kisi se baat karni hai")
     "other",        # greetings, complaints, anything else
 ]
@@ -34,3 +36,5 @@ class Extraction(BaseModel):
     needs_clarification: bool = Field(
         description="True if something essential is unclear (no amount and no price, unclear item, garbled text)"
     )
+    business_idea: Optional[str] = Field(
+        None, description="Only for start_business: what she wants to make or sell, in her words, if she said it")

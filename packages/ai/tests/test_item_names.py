@@ -1,6 +1,6 @@
 import pytest
 
-from saathi_ai.item_names import is_plausible
+from saathi_ai.item_names import hindi_name, is_plausible
 
 
 @pytest.mark.parametrize("item,item_hi", [
@@ -19,6 +19,11 @@ def test_real_names_are_kept(item, item_hi):
 @pytest.mark.parametrize("item_hi", ["डलल", "डलीन", "achar", ""])
 def test_garbled_names_are_rejected(item_hi):
     assert not is_plausible(item_hi, "packet", "aaj 40 packet bike")
+
+
+def test_known_items_have_a_fixed_spelling():
+    assert hindi_name("Packet") == "पैकेट"
+    assert hindi_name("sui dhaga") == "sui dhaga"
 
 
 def test_her_own_word_is_enough_when_the_item_was_translated():
