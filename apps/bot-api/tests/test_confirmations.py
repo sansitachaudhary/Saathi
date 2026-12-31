@@ -464,3 +464,40 @@ async def test_gst_payment_reaches_ledger(bot):
     assert SAVED in reply
     assert len(bot.confirmed) == 1
     assert bot.pending == []
+
+@pytest.mark.parametrize("message", [
+    "gst bhara 500",
+    "जीएसटी के 500 रुपये दिए",
+])
+async def test_gst_payment_reaches_ledger(bot, message):
+    expense = ai.Transaction(
+        founder_id=WA,
+        type="expense",
+        item="GST",
+        amount=500,
+        confidence=1.0,
+    )
+
+    bot.replies[message] = ai.Understanding(
+        intent="transaction",
+        transactions=[expense],
+        reply="GST expense 500 rupaye. Sahi hai?",
+        complete=True,
+    )
+
+    reply = await bot.say(message)
+
+    assert "500" in reply
+    assert len(bot.saved) == 1
+    assert bot.saved[0].type == "expense"
+    assert bot.saved[0].amount == 500
+    assert bot.saved[0].item == "GST"
+
+    assert len(bot.pending) == 1
+    assert bot.confirmed == []
+
+    reply = await bot.say("haan")
+
+    assert SAVED in reply
+    assert len(bot.confirmed) == 1
+    assert bot.pending == []

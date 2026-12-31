@@ -214,3 +214,26 @@ def test_gst_expense_bypasses_scheme_flow():
         ) is None
     finally:
         clear_state(founder_id)
+
+def test_gst_hindi_payment_is_expense():
+    from app.services.scheme_navigator import (
+        is_expense_intent,
+        is_scheme_intent,
+    )
+
+    text = "जीएसटी के 500 रुपये दिए"
+
+    assert is_expense_intent(text) is True
+    assert is_scheme_intent(text) is False
+
+
+def test_gst_registration_remains_scheme():
+    from app.services.scheme_navigator import (
+        is_expense_intent,
+        is_scheme_intent,
+    )
+
+    text = "GST registration कैसे करें"
+
+    assert is_expense_intent(text) is False
+    assert is_scheme_intent(text) is True
