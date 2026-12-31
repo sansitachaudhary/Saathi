@@ -168,3 +168,49 @@ def test_no_partial_word_match():
         "adjust the amount"
     ) is None
 
+@pytest.mark.parametrize(
+    "message",
+    [
+        "gst bhara 500",
+        "GST bhara 500",
+        "paid 500 GST",
+        "GST paid 1500",
+        "gst ke 500 rupaye diye",
+        "जीएसटी भरा 500",
+        "loan repayment paid 2000",
+    ],
+)
+def test_expense_not_scheme_intent(message):
+    assert nav.is_expense_intent(message) is True
+    assert nav.is_scheme_intent(message) is False
+    assert nav.get_scheme_reply(message) is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "GST registration kaise kare",
+        "GST documents",
+        "How to register for GST?",
+        "GST kaise bhare 500?",
+        "Mujhe Mudra loan chahiye",
+        "Udyam registration",
+    ],
+)
+def test_scheme_requests_still_work(message):
+    assert nav.is_scheme_intent(message) is True
+
+
+def test_gst_expense_bypasses_scheme_flow():
+    from uuid import uuid4
+    from app.services.scheme_flow import handle_scheme_flow
+    from app.services.conversation_state import clear_state
+
+    founder_id = str(uuid4())
+
+    try:
+        assert handle_scheme_flow(
+            founder_id, "gst bhara 500"
+        ) is None
+    finally:
+        clear_state(founder_id)

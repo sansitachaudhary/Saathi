@@ -79,10 +79,50 @@ def detect_scheme_id(text: str) -> Optional[str]:
     return matches[0] if len(matches) == 1 else None
 
 
+def is_expense_intent(text: str) -> bool:
+    """Detect explicit completed payment messages."""
+
+    normalized = " ".join(text.casefold().split())
+
+    has_amount = bool(re.search(r"\d", normalized))
+
+    payment_words = (
+        "bhara",
+        "bhare",
+        "bhari",
+        "diya",
+        "diye",
+        "paid",
+        "spent",
+        "भरा",
+        "भरे",
+        "दिया",
+        "भुगतान किया",
+    )
+
+    has_payment = any(
+        contains_phrase(normalized, word)
+        for word in payment_words
+    )
+
+    is_question = "?" in normalized or any(
+        contains_phrase(normalized, word)
+        for word in (
+            "how", "kaise", "kab", "kyun",
+            "कैसे", "कब", "क्या",
+        )
+    )
+
+    return has_amount and has_payment and not is_question
+
+
 def is_scheme_intent(text: str) -> bool:
     """Detect general or specific scheme requests."""
 
     normalized = " ".join(text.casefold().split())
+
+    if is_expense_intent(normalized):
+        return False
 
     if detect_scheme_ids(normalized):
         return True
@@ -91,7 +131,6 @@ def is_scheme_intent(text: str) -> bool:
         contains_phrase(normalized, keyword)
         for keyword in SCHEME_KEYWORDS
     )
-
 
 def find_verified_matches(
     profile: FounderProfile,

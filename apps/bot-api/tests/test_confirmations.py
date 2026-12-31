@@ -431,3 +431,36 @@ async def test_real_ai_mode_reply_and_complete_agree(monkeypatch):
 
     assert u.complete
     assert "सही है" in u.reply
+
+async def test_gst_payment_reaches_ledger(bot):
+    expense = ai.Transaction(
+        founder_id=WA,
+        type="expense",
+        item="GST",
+        amount=500,
+        confidence=1.0,
+    )
+
+    bot.replies["gst bhara 500"] = ai.Understanding(
+        intent="transaction",
+        transactions=[expense],
+        reply="GST expense 500 rupaye. Sahi hai?",
+        complete=True,
+    )
+
+    reply = await bot.say("gst bhara 500")
+
+    assert "500" in reply
+    assert len(bot.saved) == 1
+    assert bot.saved[0].type == "expense"
+    assert bot.saved[0].amount == 500
+    assert bot.saved[0].item == "GST"
+
+    assert len(bot.pending) == 1
+    assert bot.confirmed == []
+
+    reply = await bot.say("haan")
+
+    assert SAVED in reply
+    assert len(bot.confirmed) == 1
+    assert bot.pending == []

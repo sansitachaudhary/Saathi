@@ -10,6 +10,7 @@ from app.services.conversation_state import (
 
 from app.services.scheme_navigator import (
     is_scheme_intent,
+    is_expense_intent,
     detect_scheme_ids,
     SCHEME_NAMES,
 )
@@ -209,6 +210,10 @@ def handle_scheme_flow(
 
     # Do not interfere with other services.
     if state.flow not in {"idle", "scheme"}:
+        return None
+
+    # Completed payments belong to the transaction handler.
+    if is_expense_intent(text):
         return None
 
     scheme_ids = detect_scheme_ids(text)
