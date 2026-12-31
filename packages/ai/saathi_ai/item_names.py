@@ -2,13 +2,14 @@
 
 Gemini sometimes returns nonsense for item_hi ("packet" -> "डलीन") while every other field
 is right. She would hear that word, so item_hi is kept only if it sounds like the item or
-something she said. Otherwise a known spelling is used, or the plain Roman name is read back.
+something she said. Otherwise the plain Roman name is read back. Common items always use the
+spelling below, because a near miss ("sweatshirt" -> "सुवेटशरी") still sounds alike.
 """
 import re
 import unicodedata
 from difflib import SequenceMatcher
 
-from saathi_ai.models import Extraction
+from saathi_ai.models import ExtractedTransaction, Extraction
 
 # Correct spellings for the items she is most likely to mention.
 _COMMON = {
@@ -17,12 +18,18 @@ _COMMON = {
     "chini": "चीनी", "namak": "नमक", "doodh": "दूध", "sabzi": "सब्ज़ी", "tiffin": "टिफिन", "kirana": "किराना",
     "gas": "गैस", "gas cylinder": "गैस सिलेंडर", "bijli": "बिजली", "kiraya": "किराया", "kapda": "कपड़ा",
     "blouse": "ब्लाउज़", "dibba": "डिब्बा", "plastic": "प्लास्टिक", "packing": "पैकिंग", "saamaan": "सामान",
+    "sweatshirt": "स्वेटशर्ट", "sweater": "स्वेटर", "shirt": "शर्ट", "t-shirt": "टी-शर्ट", "jeans": "जींस",
+    "kurti": "कुर्ती", "saree": "साड़ी", "suit": "सूट", "dupatta": "दुपट्टा", "fabric": "कपड़ा",
 }
 
 
 def hindi_name(item: str) -> str:
     """The item in Devanagari if it is a common one, otherwise unchanged."""
     return _COMMON.get(item.strip().lower(), item)
+
+
+def is_common(item: str) -> bool:
+    return item.strip().lower() in _COMMON
 
 
 _DEVANAGARI = {
@@ -60,7 +67,25 @@ def is_plausible(item_hi: str, item: str, message: str) -> bool:
     )
 
 
+# Words that say something was sold without saying what.
+_NO_PRODUCT = set("bikri bikree sale sales total kul daily product products saamaan samaan saman item items "
+                  "goods बिक्री कुल सामान".split())
+
+
+def is_total_sales(tx: ExtractedTransaction) -> bool:
+    """True for "aaj 5000 ki bikri hui", which names no product."""
+    words = tx.item.lower().split()
+    return tx.type == "sale" and tx.quantity is None and bool(words) and _NO_PRODUCT.issuperset(words)
+
+
+def name_total_sales(extraction: Extraction) -> None:
+    """One name for these in the ledger. The model says "bikri" one time, "total sales" the next."""
+    for tx in extraction.transactions:
+        if is_total_sales(tx):
+            tx.item, tx.item_hi = "bikri", "बिक्री"
+
+
 def replace_garbled_names(extraction: Extraction, message: str) -> None:
     for tx in extraction.transactions:
-        if not is_plausible(tx.item_hi, tx.item, message):
+        if is_common(tx.item) or not is_plausible(tx.item_hi, tx.item, message):
             tx.item_hi = hindi_name(tx.item)

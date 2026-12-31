@@ -5,6 +5,7 @@ import json
 from datetime import date as Date, timedelta
 from typing import Optional
 
+from saathi_ai.item_names import is_total_sales
 from saathi_ai.models import Extraction, ExtractedTransaction
 
 ENTRIES_MARKER = "Entries so far: "
@@ -34,6 +35,8 @@ def missing_question(tx: ExtractedTransaction) -> Optional[str]:
     """The one question to ask if this entry can't be saved yet, else None."""
     if tx.amount is not None:
         return None
+    if is_total_sales(tx):
+        return "कितने की बिक्री हुई?"
     if tx.type == "sale":
         if tx.quantity is not None and tx.unit_price is None:
             return f"एक {tx.item_hi} कितने का बिका?"
@@ -44,6 +47,8 @@ def missing_question(tx: ExtractedTransaction) -> Optional[str]:
 def _describe(tx: ExtractedTransaction, today: Date) -> str:
     day = _day_word(tx.date, today)
     lead = f"{day} " if day else ""
+    if is_total_sales(tx):
+        return f"{lead}{_num(tx.amount)} रुपये की बिक्री हुई"
     if tx.type == "sale":
         qty = f"{_num(tx.quantity)} " if tx.quantity is not None else ""
         s = f"{lead}{qty}{tx.item_hi} बिके"

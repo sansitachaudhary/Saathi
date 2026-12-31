@@ -1,6 +1,7 @@
 import pytest
 
-from saathi_ai.item_names import hindi_name, is_plausible
+from saathi_ai import ExtractedTransaction, Extraction
+from saathi_ai.item_names import hindi_name, is_plausible, name_total_sales
 
 
 @pytest.mark.parametrize("item,item_hi", [
@@ -29,3 +30,14 @@ def test_known_items_have_a_fixed_spelling():
 def test_her_own_word_is_enough_when_the_item_was_translated():
     assert is_plausible("आटा", "flour", "आटा 500 का लिया")
     assert is_plausible("अचार", "pickle", "achar 500 ka becha")
+
+
+@pytest.mark.parametrize("item,quantity,total", [
+    ("bikri", None, True), ("total sales", None, True), ("Sales", None, True), ("product", None, True),
+    ("atta", None, False), ("total atta", None, False), ("product", 5, False), ("", None, False),
+])
+def test_total_sales_get_one_name(item, quantity, total):
+    tx = ExtractedTransaction(type="sale", item=item, item_hi="x", quantity=quantity, amount=5000,
+                              date="2026-12-31", confidence=0.9)
+    name_total_sales(Extraction(intent="transaction", transactions=[tx], needs_clarification=False))
+    assert (tx.item == "bikri") is total

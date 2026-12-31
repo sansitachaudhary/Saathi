@@ -49,3 +49,9 @@ def test_decimal_amounts_keep_paise():
 
 def test_no_transactions_is_unclear():
     assert readback(ex(intent="transaction"), TODAY) == UNCLEAR
+
+
+def test_total_sales_without_a_product():
+    out = readback(ex(tx(item="bikri", item_hi="बिक्री", amount=5000)), TODAY)
+    assert out == "मैंने लिखा: आज 5000 रुपये की बिक्री हुई। क्या ये सही है?"
+    assert readback(ex(tx(item="bikri", item_hi="बिक्री")), TODAY) == "कितने की बिक्री हुई?"

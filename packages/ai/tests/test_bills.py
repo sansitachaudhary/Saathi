@@ -48,3 +48,20 @@ async def test_paise_are_read_back_exactly():
 async def test_old_bill_reads_back_the_year():
     out = await read(bill(date="2024-03-02"))
     assert "2/3/2024 को" in readback(out, TODAY)
+
+
+# What Gemini really returned for a bill on 2026-12-31.
+async def test_common_item_on_a_bill_uses_the_fixed_spelling():
+    out = await read(bill(item="sweatshirt", item_hi="सुवेटशरी"))
+    assert out.transactions[0].item_hi == "स्वेटशर्ट"
+
+
+async def test_other_items_on_a_bill_keep_the_hindi_name():
+    out = await read(bill(item="fabric and dupatta", item_hi="कपड़ा और दुपट्टा"))
+    assert out.transactions[0].item_hi == "कपड़ा और दुपट्टा"
+
+
+# On 2026-12-31 Gemini called the same photo an expense, then a sale.
+async def test_bill_is_an_expense_whatever_the_model_says():
+    out = await read(bill(type="sale"))
+    assert out.transactions[0].type == "expense"

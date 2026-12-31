@@ -15,7 +15,7 @@ from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import BaseModel, ValidationError
 
-from saathi_ai.item_names import replace_garbled_names
+from saathi_ai.item_names import name_total_sales, replace_garbled_names
 from saathi_ai.models import Extraction
 from saathi_ai.replies import keep_item_names
 
@@ -72,7 +72,8 @@ If she gives the corrected value, also return the corrected transaction(s).
 - other: greetings, thanks, complaints, or anything not covered.
 For any intent other than transaction or confirm_no, return no transactions.
 
-Field style: item in Roman script, lowercase, singular ("packet", "atta", "gas cylinder"); \
+Field style: item in Roman script, lowercase, singular ("packet", "atta", "gas cylinder"), \
+or "bikri" for a sale that names no product ("aaj 5000 ki bikri hui"); \
 item_hi is the same item in Devanagari for reading back ("पैकेट", "आटा", "गैस सिलेंडर"). \
 confidence below 0.6 means you had to guess something."""
 
@@ -178,6 +179,7 @@ async def extract(
 
     replace_garbled_names(result, text)
     keep_item_names(result, last_readback)
+    name_total_sales(result)
 
     log.info("extract model=%s intent=%s n_tx=%d", model or MODEL, result.intent, len(result.transactions))
     return result
