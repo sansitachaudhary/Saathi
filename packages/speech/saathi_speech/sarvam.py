@@ -23,6 +23,15 @@ TTS_CHAR_LIMIT = 2500
 TTS_CODEC = "mp3"
 TTS_MIME = {"mp3": "audio/mpeg", "opus": "audio/ogg", "wav": "audio/wav", "aac": "audio/aac"}
 
+# Short Hindi notes are sometimes detected as Marathi, Bengali or Gujarati and come
+# back in that script, so anything outside these is transcribed again as Hindi.
+HOME_LANGUAGE = "hi-IN"
+KEPT_LANGUAGES = {"hi-IN", "en-IN"}
+# Sarvam can turn silence into a confident-looking "yes" ("हाँ"), which would confirm
+# a ledger entry. Its language probability gives that away: about 0.14 for silence,
+# above 0.8 for real speech.
+MIN_LANGUAGE_PROBABILITY = 0.5
+
 _EXT = {"audio/ogg": "ogg", "audio/opus": "opus", "audio/mpeg": "mp3", "audio/mp4": "m4a",
         "audio/aac": "aac", "audio/amr": "amr", "audio/wav": "wav", "audio/webm": "webm"}
 
@@ -66,7 +75,9 @@ async def transcribe(
     api_key: Optional[str] = None,
     client: Optional[httpx.AsyncClient] = None,
 ) -> Transcript:
-    """Speech to text. language_code "unknown" lets Sarvam detect it (Hindi, Bhojpuri-ish Hindi, etc.).
+    """Speech to text. By default Sarvam detects the language, and the text comes back
+    in Hindi or English. Naming a language_code skips detection, and with it the check
+    that catches silence, so don't do that for a founder's voice notes.
 
     Sarvam's REST endpoint is meant for clips under ~30 s; WhatsApp khata notes are short.
     """
@@ -76,19 +87,29 @@ async def transcribe(
     data = {"model": STT_MODEL, "mode": "transcribe", "language_code": language_code}
     headers = {"api-subscription-key": _key(api_key)}
 
+    async def ask(c: httpx.AsyncClient) -> tuple[str, Optional[str]]:
+        r = await c.post(f"{BASE_URL}/speech-to-text", headers=headers, data=data, files=files)
+        _raise_for(r, "speech-to-text")
+        body = r.json()
+        text = (body.get("transcript") or "").strip()
+        language, probability = body.get("language_code"), body.get("language_probability")
+        log.info("stt request_id=%s lang=%s probability=%s chars=%d",
+                 body.get("request_id"), language, probability, len(text))
+        if not text:
+            raise EmptyTranscript("No speech recognised")
+        if probability is not None and probability < MIN_LANGUAGE_PROBABILITY:
+            raise EmptyTranscript(f"Probably not speech (language probability {probability})")
+        return text, language
+
     try:
         async with _maybe_client(client) as c:
-            r = await c.post(f"{BASE_URL}/speech-to-text", headers=headers, data=data, files=files)
+            text, language = await ask(c)
+            if language_code == "unknown" and language and language not in KEPT_LANGUAGES:
+                data["language_code"] = HOME_LANGUAGE
+                text, language = await ask(c)
     except httpx.HTTPError as e:
         raise SpeechError(f"Sarvam speech-to-text unreachable: {e}") from e
-    _raise_for(r, "speech-to-text")
-
-    body = r.json()
-    text = (body.get("transcript") or "").strip()
-    log.info("stt request_id=%s lang=%s chars=%d", body.get("request_id"), body.get("language_code"), len(text))
-    if not text:
-        raise EmptyTranscript("No speech recognised")
-    return Transcript(text=text, language_code=body.get("language_code"))
+    return Transcript(text=text, language_code=language)
 
 
 async def synthesize(

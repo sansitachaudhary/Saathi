@@ -40,6 +40,45 @@ async def test_empty_transcript_raises_specific_error():
             await transcribe(b"x", api_key="k", client=c)
 
 
+def sarvam_hearing(*answers):
+    """Plays the answers in order and records which language each request asked for."""
+    asked, left = [], list(answers)
+
+    def handler(request: httpx.Request):
+        asked.append("hi-IN" if b"hi-IN" in request.content else "unknown")
+        return httpx.Response(200, json=left.pop(0))
+    return handler, asked
+
+
+async def test_hindi_heard_as_another_language_is_transcribed_again_in_hindi():
+    handler, asked = sarvam_hearing(
+        {"transcript": "আজ 40 প্যাকেট বিকে।", "language_code": "bn-IN", "language_probability": 0.85},
+        {"transcript": "आज 40 पैकेट बिके।", "language_code": "hi-IN"})
+    async with mock_client(handler) as c:
+        t = await transcribe(b"x", api_key="k", client=c)
+    assert (t.text, t.language_code) == ("आज 40 पैकेट बिके।", "hi-IN")
+    assert asked == ["unknown", "hi-IN"]
+
+
+async def test_english_is_kept_as_english():
+    handler, asked = sarvam_hearing(
+        {"transcript": "I sold 40 packets.", "language_code": "en-IN", "language_probability": 1})
+    async with mock_client(handler) as c:
+        t = await transcribe(b"x", api_key="k", client=c)
+    assert t.text == "I sold 40 packets."
+    assert asked == ["unknown"]
+
+
+@pytest.mark.parametrize("text, language", [("ஆமாம்.", "ta-IN"), ("हाँ।", "hi-IN")])
+async def test_silence_heard_as_yes_is_not_speech(text, language):
+    handler, asked = sarvam_hearing(
+        {"transcript": text, "language_code": language, "language_probability": 0.141})
+    async with mock_client(handler) as c:
+        with pytest.raises(EmptyTranscript):
+            await transcribe(b"x", api_key="k", client=c)
+    assert asked == ["unknown"]      # never asked again in Hindi, which would answer "haan"
+
+
 async def test_api_error_message_is_surfaced():
     body = {"error": {"message": "Invalid API key", "code": "invalid_api_key_error"}}
     async with mock_client(lambda r: httpx.Response(403, json=body)) as c:
