@@ -45,6 +45,13 @@ SCHEME_KEYWORDS = {
 }
 
 
+# Amounts said in words: voice notes may give "पाँच सौ" instead of 500.
+NUMBER_WORDS = (
+    "sau", "hazaar", "hazar", "hajaar", "hajar", "lakh", "pachaas", "pachas",
+    "सौ", "हज़ार", "हजार", "लाख", "पचास",
+)
+
+
 def contains_phrase(text: str, phrase: str) -> bool:
     """Match complete words or phrases."""
 
@@ -84,7 +91,10 @@ def is_expense_intent(text: str) -> bool:
 
     normalized = " ".join(text.casefold().split())
 
-    has_amount = bool(re.search(r"\d", normalized))
+    has_amount = bool(re.search(r"\d", normalized)) or any(
+        contains_phrase(normalized, word)
+        for word in NUMBER_WORDS
+    )
 
     payment_words = (
         "bhara",
@@ -105,6 +115,16 @@ def is_expense_intent(text: str) -> bool:
         "भुगतान किया",
         "जमा किए",
         "जमा किया",
+        "di",
+        "दी",
+        "pay kiya",
+        "pay kiye",
+        "jama kiya",
+        "jama kiye",
+        "पे किया",
+        "पे किए",
+        "पे किये",
+        "जमा किये",
     )
 
     has_payment = any(
@@ -115,8 +135,8 @@ def is_expense_intent(text: str) -> bool:
     is_question = "?" in normalized or any(
         contains_phrase(normalized, word)
         for word in (
-            "how", "kaise", "kab", "kyun",
-            "कैसे", "कब", "क्या",
+            "how", "kaise", "kab", "kyun", "kya", "kitna", "kitne",
+            "कैसे", "कब", "क्या", "कितना", "कितने",
         )
     )
 
