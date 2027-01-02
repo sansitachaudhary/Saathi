@@ -321,6 +321,30 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "hi": "आपके बिज़नेस का सालाना टर्नओवर कितना है? (रुपये में)",
         "en": "What is the annual turnover of your business? (in Rupees)",
     },
+    "Udyam registration chhote business ka free sarkari certificate hai. Isse loan, subsidy aur sarkari kaam milne mein madad milti hai.": {
+        "hi": "उद्यम रजिस्ट्रेशन छोटे बिज़नेस का मुफ़्त सरकारी सर्टिफ़िकेट है। इससे लोन, सब्सिडी और सरकारी काम मिलने में मदद मिलती है।",
+        "en": "Udyam registration is a free government certificate for small businesses. It helps you get loans, subsidies and government work.",
+    },
+    "MUDRA yojana mein chhote business ko bina guarantee ke loan milta hai.": {
+        "hi": "मुद्रा योजना में छोटे बिज़नेस को बिना गारंटी के लोन मिलता है।",
+        "en": "Under the MUDRA scheme, small businesses get loans without collateral.",
+    },
+    "PMEGP mein naya business shuru karne ke loan par sarkar subsidy deti hai.": {
+        "hi": "PMEGP में नया बिज़नेस शुरू करने के लोन पर सरकार सब्सिडी देती है।",
+        "en": "Under PMEGP, the government gives a subsidy on the loan to start a new business.",
+    },
+    "GST registration se aap bade dukaandaron aur online bech sakti hain.": {
+        "hi": "GST रजिस्ट्रेशन से आप बड़े दुकानदारों को और ऑनलाइन बेच सकती हैं।",
+        "en": "With GST registration you can sell to bigger shops and online.",
+    },
+    "Khaane ka saaman bechne ke liye FSSAI registration ya licence zaroori hai.": {
+        "hi": "खाने का सामान बेचने के लिए FSSAI रजिस्ट्रेशन या लाइसेंस ज़रूरी है।",
+        "en": "You need FSSAI registration or a licence to sell food.",
+    },
+    "Main kuch chhote sawaal poochungi, taaki pata chale aap eligible hain ya nahi. Andaza bhi chalega.": {
+        "hi": "मैं कुछ छोटे सवाल पूछूँगी, ताकि पता चले आप योग्य हैं या नहीं। अंदाज़ा भी चलेगा।",
+        "en": "I'll ask a few short questions to see if you're eligible. A rough guess is fine.",
+    },
     "Plant, machinery ya equipment mein investment kitna hai? (Rupees mein)": {
         "hi": "प्लांट, मशीनरी या इक्विपमेंट में इन्वेस्टमेंट कितना है? (रुपये में)",
         "en": "What is the investment in plant, machinery or equipment? (in Rupees)",

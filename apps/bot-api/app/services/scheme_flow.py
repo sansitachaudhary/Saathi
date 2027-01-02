@@ -28,6 +28,20 @@ from app.services.scheme_questions import (
 
 from typing import Optional
 
+# Said once before the first question, so she knows what the scheme is and why we ask.
+# Each line is its own paragraph so the language picker can translate it without Gemini
+# (see packages/ai/saathi_ai/translations.py).
+SCHEME_INTROS = {
+    "udyam": "Udyam registration chhote business ka free sarkari certificate hai. "
+             "Isse loan, subsidy aur sarkari kaam milne mein madad milti hai.",
+    "mudra": "MUDRA yojana mein chhote business ko bina guarantee ke loan milta hai.",
+    "pmegp": "PMEGP mein naya business shuru karne ke loan par sarkar subsidy deti hai.",
+    "gst": "GST registration se aap bade dukaandaron aur online bech sakti hain.",
+    "fssai": "Khaane ka saaman bechne ke liye FSSAI registration ya licence zaroori hai.",
+}
+ASK_INTRO = "Main kuch chhote sawaal poochungi, taaki pata chale aap eligible hain ya nahi. Andaza bhi chalega."
+
+
 def advance_assessment(founder_id: str) -> str:
     """Assess the current profile and ask the next question."""
 
@@ -87,7 +101,13 @@ def start_scheme_flow(
         scheme_id=scheme_id,
     )
 
-    return advance_assessment(founder_id)
+    reply = advance_assessment(founder_id)
+
+    if get_state(founder_id).step != "eligibility_question":
+        return reply
+
+    intro = SCHEME_INTROS.get(scheme_id)
+    return "\n\n".join(p for p in (intro, ASK_INTRO, reply) if p)
 
 
 def show_scheme_options(

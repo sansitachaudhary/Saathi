@@ -122,6 +122,25 @@ def test_complete_udyam_conversation(verified_schemes):
     assert get_state("user1").flow == "idle"
 
 
+def test_first_question_explains_the_scheme(verified_schemes):
+    reply = flow.handle_scheme_flow("user1", "Udyam registration")
+
+    assert reply.startswith(flow.SCHEME_INTROS["udyam"])
+    assert flow.ASK_INTRO in reply
+    assert "investment" in reply.lower()
+
+    # Later questions don't repeat the intro.
+    reply = flow.handle_scheme_flow("user1", "5 lakh")
+    assert flow.SCHEME_INTROS["udyam"] not in reply
+
+
+def test_every_intro_has_translations():
+    from saathi_ai.translations import TRANSLATIONS
+
+    for text in [*flow.SCHEME_INTROS.values(), flow.ASK_INTRO]:
+        assert set(TRANSLATIONS[text]) >= {"hi", "en"}
+
+
 def test_invalid_answer(verified_schemes):
     flow.handle_scheme_flow("user1", "Udyam registration")
 
