@@ -1,9 +1,43 @@
 ﻿import { randomUUID } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
+
+// Long enough to wake the bot (up to 60 s) and then get its reply (up to 60 s).
+export const maxDuration = 130;
+
+const base =
+  process.env.SAATHI_API_URL ?? "http://127.0.0.1:8000";
+
+// The free host puts the bot to sleep when nobody uses it. Until it is awake,
+// requests wait or get the host's own error page.
+async function wakeBot(): Promise<boolean> {
+  const giveUp = Date.now() + 60_000;
+
+  while (Date.now() < giveUp) {
+    try {
+      const res = await fetch(`${base}/health`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(giveUp - Date.now()),
+      });
+
+      if (res.ok) return true;
+    } catch {
+      // not awake yet
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+
+  return false;
+}
+
+// The chat page calls this when it opens, so the bot is ready for the first message.
+export async function GET() {
+  await connection();
+
+  return NextResponse.json({ success: await wakeBot() });
+}
 
 export async function POST(request: NextRequest) {
-  const base =
-    process.env.SAATHI_API_URL ?? "http://127.0.0.1:8000";
 
   const data = await request.json().catch(() => null);
 
@@ -38,7 +72,7 @@ export async function POST(request: NextRequest) {
       : randomUUID().replaceAll("-", "");
 
   try {
-    const res = await fetch(`${base}/api/demo/message`, {
+    const ask = () => fetch(`${base}/api/demo/message`, {
       method: "POST",
 
       headers: {
@@ -54,6 +88,13 @@ export async function POST(request: NextRequest) {
 
       signal: AbortSignal.timeout(60_000),
     });
+
+    let res = await ask();
+
+    // These come from the host, not the bot, so the message was not handled.
+    if ([502, 503, 504].includes(res.status) && (await wakeBot())) {
+      res = await ask();
+    }
 
     const response = NextResponse.json(await res.json(), {
       status: res.status,

@@ -47,6 +47,11 @@ export default function Demo() {
     end.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busy]);
 
+  useEffect(() => {
+    // Wakes the bot while the visitor reads the welcome. send() works without it.
+    fetch("/api/demo").catch(() => {});
+  }, []);
+
   async function send(text: string) {
     const message = text.trim();
 
