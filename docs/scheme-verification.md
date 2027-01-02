@@ -32,10 +32,29 @@ Only after every line is ticked, the reviewer edits `packages/schemes-kb/data/sc
 `verified_by` (their real name), `last_reviewed` (that day's date) and `status: verified`.
 
 ## MUDRA
-- Status: Draft — partial source verification completed.
-- All four loan categories confirmed.
-- Tarun Plus repayment condition confirmed.
-- Final borrower eligibility and lender-specific documentation require confirmation.
+- Status: Draft. Checked against official sources on 2 January 2027. Waiting for teammate review.
+- Borrower eligibility now comes from the official MUDRA FAQ. Documents stay lender-specific,
+  as the FAQ itself says.
+
+Files are in `packages/schemes-kb/data/sources/`. Tick each line after comparing it with the file.
+
+| Done | What our entry says | Where to check |
+|---|---|---|
+| [ ] | Shishu up to Rs. 50,000; Kishor up to Rs. 5 lakh; Tarun up to Rs. 10 lakh | `mudra-2026-12-21.pdf`, pages 1–2 |
+| [ ] | Tarun Plus Rs. 10–20 lakh, only after repaying a Tarun loan (from 24.10.2024) | `mudra-2026-12-21.pdf`, page 2 |
+| [ ] | Lenders: banks, RRBs, small finance banks, NBFCs, MFIs | `mudra-2026-12-21.pdf`, page 2 |
+| [ ] | Term loans and working capital; agriculture-allied (poultry, dairy, beekeeping) but non-farm | `mudra-2026-12-21.pdf`, page 1; `mudra-2027-01-02-faq.md`, Q18 |
+| [ ] | Any Indian citizen with a non-farm business plan needing up to Rs. 20 lakh | `mudra-2027-01-02-faq.md`, Q18 |
+| [ ] | Individuals (incl. women), proprietorships, partnerships, private limited companies | `mudra-2027-01-02-faq.md`, Q38 |
+| [ ] | No collateral up to Rs. 20 lakh | `mudra-2026-12-21.pdf`, page 2; FAQ Q25 |
+| [ ] | No subsidy under PMMY itself | FAQ Q19 |
+| [ ] | Documents set by each lender; PAN not compulsory, lender KYC needed | FAQ Q23 and Q31 |
+| [ ] | Application form: 1 page for Shishu, 3 pages for the others | FAQ Q26 |
+| [ ] | If refused: escalate in the bank, or try another lender | FAQ Q33 |
+| [ ] | The FAQ copy matches the live page | open https://www.mudra.org.in/faq |
+
+Only after every line is ticked, the reviewer edits `packages/schemes-kb/data/schemes/mudra.yaml`:
+`verified_by` (their real name), `last_reviewed` (that day's date) and `status: verified`.
 
 ## PMEGP
 - Status: Draft.

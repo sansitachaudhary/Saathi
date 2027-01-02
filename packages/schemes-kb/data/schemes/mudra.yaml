@@ -1,7 +1,8 @@
 
-# Primary source: Department of Financial Services
-# Supplementary source: SBI Know Your Lender handbook
-# Document requirements vary by lending institution.
+# Primary source: Department of Financial Services (categories, lenders, collateral)
+# Borrower eligibility, documents, subsidy: official MUDRA FAQ,
+#   data/sources/mudra-2027-01-02-faq.md (FAQ numbers given below)
+# Document requirements vary by lending institution (FAQ 23).
 
 id: mudra
 name: Pradhan Mantri MUDRA Yojana
@@ -13,15 +14,16 @@ summary_simple: >
   Eligibility and approval depend on lender assessment.
 
 eligibility:
-  - "Income-generating micro enterprises."
-  - "Manufacturing businesses."
-  - "Trading and retail businesses."
-  - "Service sector businesses."
-  - "Eligible agriculture-allied activities."
+  - "Any Indian citizen with a business plan for a non-farm income-generating activity, needing a loan up to Rs. 20 lakh (FAQ 18)."
+  - "Individuals including women, proprietary concerns, partnership firms, private limited companies and other entities (FAQ 38)."
+  - "Manufacturing, processing, trading and service businesses (FAQ 18)."
+  - "Activities allied to agriculture, such as poultry, dairy and beekeeping; crop farming itself is not covered (DFS page)."
   - "Applicant and business eligibility must be confirmed by the lender."
   - "Tarun Plus requires successful repayment of a previous Tarun loan."
 
 documents_required:
+  - "The exact list is set by each lender; ask a bank, NBFC or MFI near you (FAQ 23)."
+  - "PAN card is not compulsory, but the lender's KYC must be met (FAQ 31)."
   - "Identity and address verification documents as applicable."
   - "Business address and ownership proof, where applicable."
   - "Business registration documents, where applicable."
@@ -34,7 +36,8 @@ benefits:
   - "Kishor: loans above Rs. 50,000 and up to Rs. 5 lakh."
   - "Tarun: loans above Rs. 5 lakh and up to Rs. 10 lakh."
   - "Tarun Plus: loans above Rs. 10 lakh and up to Rs. 20 lakh for qualifying previous Tarun borrowers."
-  - "Collateral-free credit under PMMY."
+  - "No collateral security for loans up to Rs. 20 lakh (DFS page; FAQ 25)."
+  - "No subsidy under PMMY itself, unless the loan is linked to another government subsidy scheme (FAQ 19)."
   - "Support for term loan requirements."
   - "Support for working capital requirements."
   - "Credit through participating lending institutions."
@@ -45,12 +48,13 @@ steps:
   - "Confirm applicant and business eligibility."
   - "Obtain the lender-specific document checklist."
   - "Review applicable interest rates and repayment conditions."
-  - "Follow the official lender application process."
+  - "Fill the application: one page for Shishu, three pages for Kishor, Tarun and Tarun Plus (FAQ 26)."
   - "Await the lender's assessment and decision."
+  - "If refused, escalate within the bank, or approach another bank, NBFC or MFI in the area (FAQ 33)."
 
 source:
   url: "https://www.financialservices.gov.in/pradhan-mantri-mudra-yojana-pmmy"
-  accessed_on: "2026-12-30"
+  accessed_on: "2027-01-02"
   verified_by: null
   proof_file: "data/sources/mudra-2026-12-21.pdf"
 
