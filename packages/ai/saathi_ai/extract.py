@@ -25,6 +25,10 @@ log = logging.getLogger("saathi.ai")
 # gemini-3.6-flash took 10-20+ s per message when tested on 2026-12-30; this one took 1-7 s.
 MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 
+# Free-tier limits (15 requests a minute) are counted per model, so this one still answers
+# when MODEL is used up or overloaded. It took 1-3 s when tested on 2027-01-02.
+BACKUP_MODEL = os.environ.get("GEMINI_BACKUP_MODEL") or "gemini-3.1-flash-lite"
+
 # The free tier often returns 503 "high demand" for a moment, so retry briefly.
 ATTEMPTS = 3
 TIMEOUT_S = 10.0
@@ -114,8 +118,11 @@ def generation_config(system_prompt: str = SYSTEM_PROMPT,
 
 async def _generate(client: genai.Client, model: str, contents,
                     config: types.GenerateContentConfig, timeout: float) -> Optional[str]:
-    """Call Gemini, retrying overloads, dropped connections and slow responses."""
+    """Call Gemini, retrying overloads, dropped connections and slow responses. The last
+    attempt, or the next one after a used-up limit, goes to BACKUP_MODEL."""
     for attempt in range(1, ATTEMPTS + 1):
+        if attempt == ATTEMPTS:
+            model = BACKUP_MODEL
         try:
             response = await asyncio.wait_for(
                 client.aio.models.generate_content(
@@ -124,8 +131,12 @@ async def _generate(client: genai.Client, model: str, contents,
             )
             return response.text
         except genai_errors.APIError as e:
-            # Not retried: 429 = free-tier limit used up; 4xx = bad key or retired model name.
             error = ExtractionError(f"Gemini API error {e.code}: {e.message}")
+            if e.code == 429 and model != BACKUP_MODEL:
+                log.warning("%s limit used up; trying %s", model, BACKUP_MODEL)
+                model = BACKUP_MODEL
+                continue
+            # Other 4xx are not retried: a bad key or a retired model name.
             if e.code < 500 or attempt == ATTEMPTS:
                 raise error from e
         except (asyncio.TimeoutError, httpx2.HTTPError) as e:

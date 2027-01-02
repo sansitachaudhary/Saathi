@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI
 
 from app.api import (
+    demo,
     health,
     webhook,
     mentor,
@@ -20,3 +21,4 @@ app = FastAPI(
 app.include_router(health.router)
 app.include_router(webhook.router)
 app.include_router(mentor.router)
+app.include_router(demo.router)

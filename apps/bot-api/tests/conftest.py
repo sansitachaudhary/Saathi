@@ -16,6 +16,8 @@ def dry_run_and_clean_state(monkeypatch):
     monkeypatch.setattr(settings, "mentor_demo_mode", False)
     monkeypatch.setattr(settings, "gemini_api_key", "")
     monkeypatch.setattr(settings, "sarvam_api_key", "")
+    monkeypatch.setattr(settings, "demo_api_key", "")
+    monkeypatch.setattr(settings, "demo_founder_phone", "")
     monkeypatch.setattr(db_settings, "DATABASE_URL", "")
     wa_client.OUTBOX.clear()
     dedup.reset()

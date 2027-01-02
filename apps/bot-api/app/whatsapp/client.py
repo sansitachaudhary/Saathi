@@ -1,4 +1,7 @@
 import logging
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Iterator, Optional
 
 import httpx
 
@@ -10,8 +13,31 @@ BASE = f"https://graph.facebook.com/{settings.graph_api_version}"
 # In dry-run mode, outgoing messages are stored here (useful for tests)
 OUTBOX: list[dict] = []
 
+# Demo Mode: replies to the current request are collected here instead of being sent.
+_captured: ContextVar[Optional[list[dict]]] = ContextVar("captured_replies", default=None)
+
+
+@contextmanager
+def capture_replies() -> Iterator[list[dict]]:
+    """Collect this request's replies. Nothing inside the block reaches WhatsApp."""
+    sent: list[dict] = []
+    token = _captured.set(sent)
+    try:
+        yield sent
+    finally:
+        _captured.reset(token)
+
+
+def is_capturing() -> bool:
+    return _captured.get() is not None
+
 
 async def send_text(to: str, body: str) -> dict:
+    sent = _captured.get()
+    if sent is not None:
+        sent.append({"body": body})
+        return {"captured": True}
+
     if settings.dry_run:
         OUTBOX.append({"to": to, "body": body})
         log.warning("[DRY RUN] to=%s body=%s", to, body)
@@ -43,6 +69,11 @@ async def upload_media(audio_bytes: bytes, mime_type: str = "audio/ogg") -> str:
 
 
 async def send_audio(to: str, audio_bytes: bytes, mime_type: str = "audio/ogg") -> dict:
+    sent = _captured.get()
+    if sent is not None:
+        sent.append({"audio": audio_bytes, "mime_type": mime_type})
+        return {"captured": True}
+
     if settings.dry_run:
         OUTBOX.append({"to": to, "type": "audio", "size": len(audio_bytes)})
         log.warning("[DRY RUN] audio to=%s size=%d bytes", to, len(audio_bytes))
@@ -64,6 +95,11 @@ async def send_audio(to: str, audio_bytes: bytes, mime_type: str = "audio/ogg") 
 
 
 async def send_buttons(to: str, body: str, titles: list[str]) -> dict:
+    sent = _captured.get()
+    if sent is not None:
+        sent.append({"body": body, "buttons": titles})
+        return {"captured": True}
+
     if settings.dry_run:
         OUTBOX.append({"to": to, "body": body, "buttons": titles})
         log.warning("[DRY RUN] to=%s body=%s buttons=%s", to, body, titles)

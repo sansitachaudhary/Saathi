@@ -1,5 +1,6 @@
 """Business-in-a-Box conversation: four questions, a written plan, then break-even from
 her own numbers. Follows docs/conversation-flows/02-business-in-a-box.md."""
+import re
 from dataclasses import dataclass
 from typing import Optional
 
@@ -22,20 +23,41 @@ CANCEL = {"cancel", "stop", "exit", "band karo", "बंद", "बंद कर�
 DONT_KNOW = ("pata nahi", "pata nahin", "nahi pata", "पता नहीं", "नहीं पता", "मालूम नहीं", "maloom nahi")
 
 
+# A message like these is not an answer to the question Saathi just asked.
+_QUESTION = re.compile(
+    r"\?|^(how|what|when|why|which|who|can|could|should|is|are|do|does|will)\b"
+    r"|\b(kitna|kitne|kitni|kaise|kaisa|kyun|kyu)\b|कितन|कैस|क्यों", re.IGNORECASE)
+_TODAY = re.compile(r"\b(today|aaj|i sold|i bought)\b|आज", re.IGNORECASE)
+_MONEY = re.compile(
+    r"(?:₹|\brs\.?|\binr)\s*\d[\d,.]*(?:\s*(?:k|hazaar|hazar|thousand|lakh)\b)?"
+    r"|\d[\d,.]*\s*(?:(?:k|hazaar|hazar|thousand|lakh|हज़ार|हजार|लाख)\s*)?(?:rupee|rupay|rupaye|रुप)", re.IGNORECASE)
+
+
+def money_in(text: str) -> str:
+    """The rupee amount in "a notebook business with ₹10,000", if there is exactly one."""
+    found = _MONEY.findall(text)
+    return found[0].strip(" .,") if len(found) == 1 else ""
+
+
 @dataclass(frozen=True)
 class BusinessReply:
     say: str                    # short, also sent as voice
     plan: Optional[str] = None  # long, sent as text only, before `say`
 
 
-def start_business_flow(founder_id: str, idea: str = "") -> BusinessReply:
+def start_business_flow(founder_id: str, idea: str = "", money: str = "") -> BusinessReply:
     clear_state(founder_id)
     step = "place" if idea else "idea"
-    update_state(founder_id, flow="business", step=step, idea=idea)
+    update_state(founder_id, flow="business", step=step, idea=idea, money=money)
     return BusinessReply(QUESTIONS[step])
 
 
-async def handle_business_flow(founder_id: str, text: str) -> Optional[BusinessReply]:
+def _current_question(state) -> str:
+    return {**QUESTIONS, "startup_cost": ASK_STARTUP, "unit_cost": ASK_UNIT_COST,
+            "unit_price": "आप एक कितने में बेचेंगी?"}[state.step]
+
+
+async def handle_business_flow(founder_id: str, text: str, history: str = "") -> Optional[BusinessReply]:
     """The next reply, or None if this message belongs to another flow."""
     state = get_state(founder_id)
     if state.flow != "business":
@@ -50,6 +72,13 @@ async def handle_business_flow(founder_id: str, text: str) -> Optional[BusinessR
     if is_mentor_intent(answer):
         clear_state(founder_id)
         return None  # the mentor flow answers this message
+    if _QUESTION.search(answer):
+        # The flow's own question follows, and two questions at once are confusing.
+        reply = await ai.answer_question(answer, f"{history}\n(End this reply without asking a question.)")
+        return BusinessReply(f"{reply}\n\n{_current_question(state)}")
+    if _TODAY.search(answer) and re.search(r"\d", answer):
+        clear_state(founder_id)
+        return None  # "aaj 40 packet bike": a ledger entry, not an answer
 
     if state.step in QUESTIONS:
         return await _question_answered(founder_id, state, answer)
@@ -61,7 +90,8 @@ async def _question_answered(founder_id: str, state, answer: str) -> BusinessRep
         return BusinessReply(QUESTIONS[state.step])
 
     if state.step != "skills":
-        following = STEPS[STEPS.index(state.step) + 1]
+        later = STEPS[STEPS.index(state.step) + 1:]
+        following = next(step for step in later if not state.data.get(step))  # "skills" is never known
         update_state(founder_id, step=following, **{state.step: answer})
         return BusinessReply(QUESTIONS[following])
 

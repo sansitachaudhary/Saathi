@@ -1,5 +1,6 @@
 
 import logging
+from collections import deque
 from typing import Optional
 
 from app.schemas.messages import IncomingMessage
@@ -18,11 +19,12 @@ from app.services.mentor_demo import (
     create_demo_handoff,
 )
 
-from app.services.business_flow import handle_business_flow, start_business_flow
+from app.services.business_flow import handle_business_flow, money_in, start_business_flow
 from app.services.confirmation import parse_confirmation
 from app.services.conversation_state import get_state
 
 from app.whatsapp.client import (
+    is_capturing,
     send_audio,
     send_buttons,
     send_text,
@@ -46,6 +48,13 @@ _waiting: dict[str, dict[str, ai.Transaction]] = {}
 
 # The ids Saathi read back in its last question. "Haan" applies only to these.
 _asked: dict[str, set[str]] = {}
+
+# The last few messages both ways, so open questions are answered in context.
+_history: dict[str, deque[str]] = {}
+
+
+def _remember(wa_id: str, who: str, text: str) -> None:
+    _history.setdefault(wa_id, deque(maxlen=12)).append(f"{who}: {text[:1500]}")
 
 
 async def handle_message(msg: IncomingMessage) -> None:
@@ -115,6 +124,9 @@ async def _handle_founder_words(
 ) -> None:
     """Shared path for typed and spoken messages."""
 
+    history = "\n".join(_history.get(msg.wa_id, ()))
+    _remember(msg.wa_id, "Founder", text)
+
     # A yes/no belongs to the ledger only when no other
     # conversation is active.
     state = get_state(msg.wa_id)
@@ -130,10 +142,11 @@ async def _handle_founder_words(
     # Role 2: Business-in-a-Box
     # ----------------------------------------
 
-    business = await handle_business_flow(msg.wa_id, text)
+    business = await handle_business_flow(msg.wa_id, text, history)
 
     if business is not None:
         if business.plan:
+            _remember(msg.wa_id, "Saathi", business.plan)
             await send_text(msg.wa_id, business.plan)
         await _reply(msg, business.say)
         return
@@ -237,7 +250,7 @@ async def _handle_founder_words(
         return
 
     if u.intent == "start_business" and get_state(msg.wa_id).flow == "idle":
-        await _reply(msg, start_business_flow(msg.wa_id, u.business_idea).say)
+        await _reply(msg, start_business_flow(msg.wa_id, u.business_idea, money_in(text)).say)
         return
 
     if u.intent == "weekly_report":
@@ -272,7 +285,7 @@ async def _handle_founder_words(
         await _reply(
             msg,
             u.reply or
-            "ठीक है। आज की बिक्री या खर्च बताइए।",
+            await ai.answer_question(text, history),
         )
 
 
@@ -421,6 +434,8 @@ async def _reply(
 ) -> None:
     """Send text (or buttons) and optionally a voice response."""
 
+    _remember(msg.wa_id, "Saathi", text)
+
     if buttons:
         await send_buttons(
             msg.wa_id,
@@ -433,7 +448,7 @@ async def _reply(
             text,
         )
 
-    if settings.voice_replies:
+    if settings.voice_replies and not is_capturing():  # the web chat shows text only
 
         try:
             audio, mime = await ai.synthesize(text)

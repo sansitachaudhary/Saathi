@@ -9,7 +9,7 @@ import pytest
 from google.genai import errors as genai_errors
 
 from saathi_ai import Extraction, ExtractionError, conversation_context, extract
-from saathi_ai.extract import MODEL
+from saathi_ai.extract import BACKUP_MODEL, MODEL
 
 GOOD = Extraction.model_validate({
     "intent": "transaction",
@@ -107,12 +107,25 @@ async def test_gives_up_after_three_attempts(fast_retries):
     assert len(client.calls) == 3
 
 
-async def test_rate_limit_is_not_retried(fast_retries):
+async def test_rate_limit_switches_to_the_backup_model(fast_retries):
     err = genai_errors.ClientError(429, {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED"}})
     client = FlakyClient(err)
-    with pytest.raises(ExtractionError):
+    assert await extract("x", client=client) == GOOD
+    assert [c["model"] for c in client.calls] == [MODEL, BACKUP_MODEL]
+
+
+async def test_both_limits_used_up_is_an_error(fast_retries):
+    err = genai_errors.ClientError(429, {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED"}})
+    client = FlakyClient(err, err)
+    with pytest.raises(ExtractionError, match="429"):
         await extract("x", client=client)
-    assert len(client.calls) == 1
+    assert len(client.calls) == 2
+
+
+async def test_last_attempt_uses_the_backup_model(fast_retries):
+    client = FlakyClient(_server_error(), _server_error())
+    assert await extract("x", client=client) == GOOD
+    assert [c["model"] for c in client.calls] == [MODEL, MODEL, BACKUP_MODEL]
 
 
 async def test_model_can_be_overridden():

@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     sarvam_api_key: str = ""
     voice_replies: bool = False   # also send each reply as audio (TTS)
 
+    # Demo Mode (web chat). The endpoint is off while demo_api_key is empty.
+    demo_api_key: str = ""
+    demo_founder_phone: str = ""  # the founder whose ledger demo entries are saved in
+
     model_config = SettingsConfigDict(
     env_file=".env",
     extra="ignore"

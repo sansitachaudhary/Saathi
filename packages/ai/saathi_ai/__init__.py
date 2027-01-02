@@ -1,3 +1,4 @@
+from saathi_ai.answer import answer_question
 from saathi_ai.bills import UNREADABLE_BILL, read_bill
 from saathi_ai.business_plan import BusinessPlan, break_even, make_plan, parse_number, plan_text
 from saathi_ai.extract import ExtractionError, extract
@@ -9,6 +10,6 @@ from saathi_ai.weekly import weekly_message
 __all__ = [
     "extract", "ExtractionError", "Extraction", "ExtractedTransaction",
     "readback", "missing_question", "conversation_context", "SAVED", "UNCLEAR",
-    "read_bill", "UNREADABLE_BILL", "weekly_message",
+    "answer_question", "read_bill", "UNREADABLE_BILL", "weekly_message",
     "hindi_name", "BusinessPlan", "make_plan", "plan_text", "break_even", "parse_number",
 ]

@@ -29,6 +29,9 @@ prices; she will be asked for them.
 - Never promise profit or success.
 - Fit the plan to the money, skills and equipment she has. If the money looks too little, \
 plan a smaller start instead of refusing.
+- If she wants to sell ready-made goods ("notebook selling", "saree shop"), plan buying finished \
+stock from a wholesaler. Plan making the goods only if she says she will make them or it is food \
+or handmade work.
 - to_buy: 3 to 6 things she must buy to start, leaving out what she already has.
 - risks: the 2 or 3 main risks, each with what to do about it.
 - registrations: only those that may apply. fssai for any food or drink; udyam for any small \

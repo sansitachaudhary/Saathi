@@ -58,6 +58,16 @@ class NoSpeech(Exception):
 
 UNCLEAR_REPLY = "आवाज़ साफ़ नहीं आई। एक बार फिर बोलिए?"
 BUSY_REPLY = "अभी जवाब देने में दिक्कत हो रही है। थोड़ी देर बाद फिर भेजिए।"
+TELL_ME_REPLY = "ठीक है। आज की बिक्री या खर्च बताइए।"
+
+# Web chat visitors are "demo:<session>". They share one demo founder in the database, so
+# the entries each visitor made are remembered here to keep their confirmations apart.
+DEMO_PREFIX = "demo:"
+_demo_entries: dict[str, set[str]] = {}
+
+
+def _ledger_phone(founder_id: str) -> str:
+    return settings.demo_founder_phone if founder_id.startswith(DEMO_PREFIX) else founder_id
 
 
 # ---------- Role 2 ----------
@@ -121,6 +131,19 @@ async def read_bill(image: bytes, mime_type: str, founder_id: str) -> Understand
     if ex is None:
         return Understanding(intent="other", reply=UNREADABLE_BILL, complete=False)
     return _understanding(ex, founder_id)
+
+
+async def answer_question(text: str, history: str) -> str:
+    """Saathi's answer to an open business question."""
+    if not settings.use_real_ai:
+        return TELL_ME_REPLY  # stub
+    from saathi_ai import ExtractionError, answer_question as gemini_answer
+    try:
+        return await gemini_answer(text, history, api_key=settings.gemini_api_key or None,
+                                   model=settings.gemini_model or None)
+    except ExtractionError:
+        log.exception("Could not answer a question")
+        return BUSY_REPLY
 
 
 async def make_business_plan(idea: str, place: str, money: str, skills: str) -> Optional[tuple[str, str]]:
@@ -204,7 +227,7 @@ async def add_transaction(tx: Transaction) -> tuple:
     """
 
     # 1. Resolve founder and business
-    result = get_default_business(tx.founder_id)
+    result = get_default_business(_ledger_phone(tx.founder_id))
 
     if result["status"] == "not_found":
         raise ValueError("Founder not registered.")
@@ -249,17 +272,20 @@ async def add_transaction(tx: Transaction) -> tuple:
 
     # 5. Save using existing ledger function.
     # Database default sets confirmation_status to pending.
-    return save_transaction(
+    row = save_transaction(
         business_id=business_id,
         founder_id=founder_id,
         data=data,
     )
+    if tx.founder_id.startswith(DEMO_PREFIX):
+        _demo_entries.setdefault(tx.founder_id, set()).add(str(row[0]))
+    return row
 
 
 async def confirm_transaction(transaction_id, business_id, founder_id):
     """Confirm a pending transaction using the founder's WhatsApp number."""
 
-    result = get_default_business(founder_id)
+    result = get_default_business(_ledger_phone(founder_id))
 
     if result["status"] != "selected":
         raise ValueError("Could not resolve founder's business.")
@@ -280,7 +306,7 @@ async def confirm_transaction(transaction_id, business_id, founder_id):
 async def reject_transaction(transaction_id, business_id, founder_id):
     """Reject a pending transaction using the founder's WhatsApp number."""
 
-    result = get_default_business(founder_id)
+    result = get_default_business(_ledger_phone(founder_id))
 
     if result["status"] != "selected":
         raise ValueError("Could not resolve founder's business.")
@@ -300,7 +326,7 @@ async def reject_transaction(transaction_id, business_id, founder_id):
 async def get_pending_transactions(founder_phone: str):
     """Retrieve pending transactions for a founder."""
 
-    result = get_default_business(founder_phone)
+    result = get_default_business(_ledger_phone(founder_phone))
 
     if result["status"] != "selected":
         raise ValueError("Could not resolve founder's business.")
@@ -312,6 +338,10 @@ async def get_pending_transactions(founder_phone: str):
         business_id=business_id,
         founder_id=founder_id,
     )
+
+    if founder_phone.startswith(DEMO_PREFIX):
+        mine = _demo_entries.get(founder_phone, set())
+        return [row for row in transactions if str(row[0]) in mine]
 
     return transactions
 
@@ -325,7 +355,7 @@ async def weekly_report(founder_phone: str) -> str:
     from datetime import date
     from saathi_ai import weekly_message
 
-    result = get_default_business(founder_phone)
+    result = get_default_business(_ledger_phone(founder_phone))
     if result["status"] != "selected":
         raise ValueError("Could not resolve founder's business.")
     founder_id, business_id = result["founder"][0], result["business"][0]
