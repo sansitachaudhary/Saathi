@@ -1,6 +1,9 @@
+from types import SimpleNamespace
+
 import pytest
 
 from packages.pdf.generators.business_plan import (
+    _font_markup,
     business_plan_pdf,
 )
 
@@ -43,3 +46,23 @@ def test_special_characters():
     )
 
     assert content.startswith(b"%PDF")
+
+
+def test_font_never_changes_inside_a_word():
+    # Like the server's fonts: only the Latin one has English letters.
+
+    def font(name, characters):
+        return SimpleNamespace(
+            fontName=name,
+            face=SimpleNamespace(charToGlyph={ord(c) for c in characters}),
+        )
+
+    hindi = font("H", '"-लिखिए')
+    latin = font("L", '"-fsaiGST')
+
+    assert _font_markup('"fssai" लिखिए', hindi, latin) == (
+        '<font name="L">"fssai"</font> <font name="H">लिखिए</font>'
+    )
+    assert _font_markup("GST-लिखिए", hindi, latin) == (
+        '<font name="L">GST-</font> <font name="H">लिखिए</font>'
+    )

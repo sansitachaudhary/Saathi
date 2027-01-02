@@ -3,7 +3,6 @@
 import os
 from functools import lru_cache
 from io import BytesIO
-from itertools import groupby
 from pathlib import Path
 from threading import RLock
 from xml.sax.saxutils import escape
@@ -75,29 +74,48 @@ def _load_fonts():
     return hindi, latin
 
 
+def _word_runs(word, fonts):
+    """Split a word into (font, text) runs, in one font whenever a font has every letter."""
+
+    def has(font, text):
+        return all(ord(ch) in font.face.charToGlyph for ch in text)
+
+    for font in fonts:
+        if has(font, word):
+            return [(font.fontName, word)]
+
+    runs = []
+    current = None
+
+    for ch in word:
+
+        if current is None or not has(current, ch):
+
+            current = next((f for f in fonts if has(f, ch)), None)
+
+            if current is None:
+                raise ValueError(
+                    "The plan contains an unsupported character."
+                )
+
+            runs.append((current.fontName, ""))
+
+        runs[-1] = (runs[-1][0], runs[-1][1] + ch)
+
+    return runs
+
+
 def _font_markup(text, hindi, latin):
+    """Choose fonts word by word.
 
-    def select_font(character):
+    ReportLab draws the wrong letters when the font changes inside a word,
+    so a word that needs both fonts is split with a space.
+    """
 
-        codepoint = ord(character)
-
-        if codepoint in hindi.face.charToGlyph:
-            return hindi.fontName
-
-        if codepoint in latin.face.charToGlyph:
-            return latin.fontName
-
-        raise ValueError(
-            "The plan contains an unsupported character."
-        )
-
-    return "".join(
-        f'<font name="{font}">'
-        f'{escape("".join(characters))}</font>'
-        for font, characters in groupby(
-            text,
-            key=select_font,
-        )
+    return " ".join(
+        f'<font name="{font}">{escape(run)}</font>'
+        for word in text.split()
+        for font, run in _word_runs(word, (latin, hindi))
     )
 
 
