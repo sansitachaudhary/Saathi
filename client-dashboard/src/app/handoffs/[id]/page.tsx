@@ -1,10 +1,12 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 
 import HandoffDetail from "@/components/HandoffDetail";
-import { getHandoff } from "../../lib/mentor-api";
+import NotAMentor from "@/components/NotAMentor";
+import { getHandoff, NotAMentorError } from "../../lib/mentor-api";
+import { logout } from "../../login/actions";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -14,12 +16,13 @@ async function loadHandoff(id: string) {
   try {
     return {
       handoff: await getHandoff(id),
-      failed: false,
+      failed: null,
     };
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error); // lets redirect("/login") through
     return {
       handoff: undefined,
-      failed: true,
+      failed: error instanceof NotAMentorError ? "not-a-mentor" : "offline",
     };
   }
 }
@@ -32,6 +35,8 @@ async function HandoffContent({
   const { handoff, failed } =
     await loadHandoff(id);
 
+  if (failed === "not-a-mentor") return <NotAMentor />;
+
   if (failed) {
     return (
       <main className="workspace">
@@ -39,7 +44,7 @@ async function HandoffContent({
           <h1>Connection unavailable</h1>
           <p>
             Unable to retrieve the mentoring request.
-            Check that the backend is running.
+            Please try again in a minute.
           </p>
 
           <Link
@@ -66,10 +71,6 @@ async function HandoffContent({
         >
           ← Back to mentoring requests
         </Link>
-
-        <span className="demo-label">
-          Local demo mode
-        </span>
       </div>
 
       <HandoffDetail
@@ -78,8 +79,7 @@ async function HandoffContent({
       />
 
       <footer className="workspace-footer">
-        Saathi · Consent-first mentorship ·
-        Fictional demo data only
+        Saathi · Consent-first mentorship
       </footer>
     </main>
   );
@@ -115,6 +115,12 @@ export default function HandoffPage({
           </Link>
 
           <span>Mentor workspace</span>
+
+          <form action={logout}>
+            <button type="submit" className="logout-button">
+              Log out
+            </button>
+          </form>
         </nav>
       </header>
 

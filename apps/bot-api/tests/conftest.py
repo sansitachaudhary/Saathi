@@ -18,6 +18,8 @@ def dry_run_and_clean_state(monkeypatch):
     monkeypatch.setattr(settings, "sarvam_api_key", "")
     monkeypatch.setattr(settings, "demo_api_key", "")
     monkeypatch.setattr(settings, "demo_founder_phone", "")
+    monkeypatch.setattr(settings, "supabase_url", "")
+    monkeypatch.setattr(settings, "supabase_anon_key", "")
     monkeypatch.setattr(db_settings, "DATABASE_URL", "")
     wa_client.OUTBOX.clear()
     dedup.reset()

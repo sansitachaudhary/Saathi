@@ -7,6 +7,7 @@ from app.api import (
     health,
     webhook,
     mentor,
+    mentor_dashboard,
 )
 
 
@@ -21,4 +22,5 @@ app = FastAPI(
 app.include_router(health.router)
 app.include_router(webhook.router)
 app.include_router(mentor.router)
+app.include_router(mentor_dashboard.router)
 app.include_router(demo.router)

@@ -1,32 +1,36 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 
 import HandoffTable from "@/components/HandoffTable";
-import { getHandoffs } from "../lib/mentor-api";
-import type { Handoff } from "../lib/types";
+import NotAMentor from "@/components/NotAMentor";
+import { getHandoffs, NotAMentorError } from "../lib/mentor-api";
+import { logout } from "../login/actions";
 
-async function loadHandoffs(): Promise<Handoff[] | null> {
+async function loadHandoffs() {
   try {
     return await getHandoffs();
-  } catch {
-    return null;
+  } catch (error) {
+    unstable_rethrow(error); // lets redirect("/login") through
+    return error instanceof NotAMentorError ? "not-a-mentor" : null;
   }
 }
 
 async function HandoffsContent() {
-  const records = await loadHandoffs();
+  const loaded = await loadHandoffs();
 
-  if (records === null) {
+  if (loaded === "not-a-mentor") return <NotAMentor />;
+
+  if (loaded === null) {
     return (
       <main className="workspace">
         <section className="panel">
           <h1>Connection unavailable</h1>
 
           <p>
-            Unable to connect to the Saathi demo API.
-            Make sure the Python backend is running
-            on port 8000.
+            Unable to reach the Saathi server.
+            Please try again in a minute.
           </p>
 
           <Link
@@ -40,7 +44,7 @@ async function HandoffsContent() {
     );
   }
 
-  const handoffs = records.filter(
+  const handoffs = loaded.handoffs.filter(
     (handoff) => handoff.consentGiven === true
   );
 
@@ -96,7 +100,7 @@ async function HandoffsContent() {
         </div>
 
         <span className="demo-label">
-          Local demo mode
+          {loaded.mentor}
         </span>
       </div>
 
@@ -136,8 +140,7 @@ async function HandoffsContent() {
       </section>
 
       <footer className="workspace-footer">
-        Saathi · Consent-first mentorship ·
-        Fictional demo data only
+        Saathi · Consent-first mentorship
       </footer>
     </main>
   );
@@ -172,6 +175,12 @@ export default function HandoffsPage() {
           </Link>
 
           <span>Mentor workspace</span>
+
+          <form action={logout}>
+            <button type="submit" className="logout-button">
+              Log out
+            </button>
+          </form>
         </nav>
       </header>
 

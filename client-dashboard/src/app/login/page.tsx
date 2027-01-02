@@ -1,39 +1,32 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useActionState } from "react";
+
+import { login } from "./actions";
 
 export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    // TODO: replace with Supabase auth (mentors and admins only)
-    router.push("/handoffs");
-  }
+  const [error, action, pending] = useActionState(login, "");
 
   return (
-    <main style={{ maxWidth: 360, margin: "80px auto", padding: 24 }}>
-      <h1>Saathi Mentor Login</h1>
-      <form onSubmit={onSubmit} style={{ display: "grid", gap: 12 }}>
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-        <button type="submit">Log in</button>
-      </form>
+    <main className="login-page">
+      <section className="panel">
+        <h1>Saathi Mentor Login</h1>
+        <p className="muted-text">For approved Saathi mentors only.</p>
+        <form action={action} className="login-form">
+          <label>
+            Email
+            <input type="email" name="email" autoComplete="username" required />
+          </label>
+          <label>
+            Password
+            <input type="password" name="password" autoComplete="current-password" required />
+          </label>
+          {error && <p className="error-message" role="alert">{error}</p>}
+          <button type="submit" className="primary-button" disabled={pending}>
+            {pending ? "Logging in..." : "Log in"}
+          </button>
+        </form>
+      </section>
     </main>
   );
 }

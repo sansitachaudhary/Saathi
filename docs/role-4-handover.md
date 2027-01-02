@@ -82,18 +82,23 @@ Implemented:
 - Eligibility assessments do not guarantee approval.
 - Local demo records use fictional founder information.
 
-## 7. Pending integration requirements
+## 7. Mentor login and saved requests
 
-- Complete verification of the four remaining draft schemes.
-- Apply the mentor database migration to the shared database.
-- Connect the mentor workflow to persistent storage.
-- Integrate authenticated founder and mentor identities.
-- Enforce production authorization and webhook security.
-- Integrate founder notifications for mentor status changes.
-- Perform final shared-environment integration testing.
+- Run `002_mentor_handoffs.sql`, then `003_mentors.sql`, in the Supabase SQL editor.
+- Add a mentor: create the login in Supabase (Authentication > Users), then add it to
+  `public.mentors` with the command at the top of `003_mentors.sql`.
+- Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` for both the bot and the dashboard.
+  Until both are set, requests are not saved and the mentor API is off.
+- Each request goes to the active mentor with the least open work. A mentor sees only
+  their own requests.
+- Founders can send `mentor status` and `mentor cancel`, and get a WhatsApp message when
+  a mentor accepts, declines or resolves. Demo Mode visitors use `mentor status` instead.
 
-The current mentor dashboard is a functional local demonstration, not a production-ready service.
+## 8. Still pending
 
-## 8. Delivery status
-
-Core Role 4 implementation and local mentor demonstration completed. Remaining source verification and production integration requirements are documented for team coordination.
+- Verification of MUDRA, PMEGP, GST and FSSAI (see `docs/scheme-verification.md`).
+- Ledger highlights are never shared yet, even when the founder agrees.
+- The dashboard has no way to contact the founder after accepting.
+- WhatsApp allows free-form messages only within 24 hours of the founder's last message.
+  Later status messages need an approved template.
+- Requests accepted by a mentor who is later switched off must be reassigned by hand.

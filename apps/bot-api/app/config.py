@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     demo_api_key: str = ""
     demo_founder_phone: str = ""  # the founder whose ledger demo entries are saved in
 
+    # Mentor dashboard. Mentor requests are saved, and mentors can log in, once both are set.
+    supabase_url: str = ""
+    supabase_anon_key: str = ""   # the public "anon"/publishable key, never the service key
+
     model_config = SettingsConfigDict(
     env_file=".env",
     extra="ignore"

@@ -2,9 +2,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 
-const API_URL =
-  "http://127.0.0.1:8000/demo/mentor";
+import { mentorFetch } from "../lib/mentor-api";
 
 export async function updateHandoffStatus(
   id: string,
@@ -30,15 +30,11 @@ export async function updateHandoffStatus(
   }
 
   try {
-    const response = await fetch(
-      `${API_URL}/handoffs/${encodeURIComponent(id)}`,
+    const response = await mentorFetch(
+      `/handoffs/${encodeURIComponent(id)}`,
       {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
         body: JSON.stringify({ status }),
-        cache: "no-store",
       }
     );
 
@@ -58,7 +54,8 @@ export async function updateHandoffStatus(
       success: true,
       status: handoff.status,
     };
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error); // lets redirect("/login") through
     return {
       success: false,
       error: "Backend connection failed.",

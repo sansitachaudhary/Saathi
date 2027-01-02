@@ -1,6 +1,7 @@
 
 import logging
 from collections import deque
+from functools import partial
 from typing import Optional
 
 from app.schemas.messages import IncomingMessage
@@ -13,6 +14,8 @@ from app.services.mentor_flow import (
     handle_mentor_flow,
     start_mentor_flow,
 )
+
+from app.services import mentor_requests
 
 from app.services.mentor_demo import (
     get_demo_founder,
@@ -160,17 +163,31 @@ async def _handle_founder_words(
         and settings.mentor_demo_mode
     )
 
+    mentor_saved = not demo_enabled and mentor_requests.is_enabled()
+
+    if mentor_saved and get_state(msg.wa_id).flow == "idle":
+
+        command_reply = mentor_requests.handle_request_command(msg.wa_id, text)
+
+        if command_reply is not None:
+            await _reply(msg, command_reply)
+            return
+
     mentor_result = handle_mentor_flow(
         founder_id=msg.wa_id,
         text=text,
         profile_provider=(
             get_demo_founder
             if demo_enabled
+            else mentor_requests.find_founder
+            if mentor_saved
             else None
         ),
         submit_provider=(
             create_demo_handoff
             if demo_enabled
+            else partial(mentor_requests.submit, msg.wa_id)
+            if mentor_saved
             else None
         ),
     )
@@ -181,6 +198,9 @@ async def _handle_founder_words(
 
         if demo_enabled:
             reply = "[DEMO MODE]\n\n" + reply
+
+        elif mentor_result.submitted:
+            reply += "\n\n" + mentor_requests.HOW_TO_FOLLOW_UP
 
         await send_text(
             msg.wa_id,
@@ -232,6 +252,14 @@ async def _handle_founder_words(
             )
 
             return
+
+        if mentor_saved:
+
+            open_reply = mentor_requests.open_request_reply(msg.wa_id)
+
+            if open_reply is not None:
+                await _reply(msg, open_reply)
+                return
 
         mentor_result = start_mentor_flow(
             msg.wa_id
