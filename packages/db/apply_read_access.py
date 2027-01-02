@@ -18,7 +18,7 @@ args = parser.parse_args()
 migration = (
     Path(__file__).resolve().parent
     / "migrations"
-    / "004_authenticated_read_access.sql"
+    / "006_authenticated_read_access.sql"
 )
 
 try:

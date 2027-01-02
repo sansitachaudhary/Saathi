@@ -1,4 +1,4 @@
--- Run after 003_mentors.sql.
+--- Run after 003_mentors.sql.
 -- Transaction management is handled by the migration runner.
 
 GRANT SELECT ON TABLE
