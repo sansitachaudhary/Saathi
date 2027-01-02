@@ -3,7 +3,10 @@ import os
 from dotenv import load_dotenv
 
 # Load environment variables from the root .env file
-load_dotenv()
+from pathlib import Path
+
+ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
+load_dotenv(ROOT_ENV)
 
 
 class Settings:
