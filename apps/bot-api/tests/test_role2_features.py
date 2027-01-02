@@ -124,7 +124,13 @@ async def test_plan_then_break_even_from_her_numbers(business):
     assert await say("Bhopal") == business_flow.QUESTIONS["money"]
     assert await say("5000") == business_flow.QUESTIONS["skills"]
     assert business_flow.ASK_STARTUP in await say("belan hai")
-    assert OUTBOX[-2]["body"] == "Plan: papad"
+    assert OUTBOX[-3]["body"] == "Plan: papad"
+
+    assert OUTBOX[-2]["type"] == "document"
+
+    assert OUTBOX[-2]["filename"] == "saathi-business-plan.pdf"
+
+    assert OUTBOX[-2]["to"] == WA
     await say("3000 rupaye")
     await say("6")
     reply = await say("10")

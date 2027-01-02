@@ -1,4 +1,3 @@
-
 name: CI
 
 on:
@@ -21,12 +20,23 @@ jobs:
           cache: pip
           cache-dependency-path: apps/bot-api/requirements.txt
 
+      - name: Install PDF fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-core
+
       - name: Install Bot API dependencies
         working-directory: apps/bot-api
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt -e ../../packages/ai -e ../../packages/speech
 
-      - name: Run Bot API tests
-        run: python -m pytest apps/bot-api/tests -v
+      - name: Run Bot API and PDF tests
+        run: |
+          python -m pytest \
+            apps/bot-api/tests \
+            tests/test_pdf.py \
+            tests/test_chat_pdf_generators.py \
+            tests/test_business_plan_pdf.py \
+            -v
 
   test-packages:
     runs-on: ubuntu-latest

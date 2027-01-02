@@ -209,21 +209,28 @@ def test_pdf_reports_are_isolated(demo, monkeypatch):
     assert seen == [500, 0]
     assert wa.OUTBOX == []
 
-
 def test_known_money_is_not_asked_again(demo):
 
     assert demo("notebook business with ₹10,000")[0]["text"] == (
         business_flow.QUESTIONS["place"]
     )
 
-    assert demo("Delhi")[0]["text"] == business_flow.QUESTIONS["skills"]
+    assert demo("Delhi")[0]["text"] == (
+        business_flow.QUESTIONS["skills"]
+    )
 
     plan = demo("I can sell")
 
-    assert len(plan) == 2
+    assert len(plan) == 3
+
     assert "*" not in plan[0]["text"]
 
+    assert plan[1]["filename"] == "saathi-business-plan.pdf"
 
+    assert plan[1]["pdf_base64"].startswith("JVBERi0")
+
+    assert business_flow.ASK_STARTUP in plan[2]["text"]
+    
 def test_question_during_plan(demo, monkeypatch):
 
     seen = []

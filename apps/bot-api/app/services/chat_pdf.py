@@ -1,6 +1,11 @@
 ﻿import asyncio
 import re
 from decimal import Decimal
+import logging
+
+from packages.pdf.generators.business_plan import (
+    business_plan_pdf,
+)
 
 from app.services import demo_ledger
 from app.services.scheme_assessment import get_verified_scheme
@@ -136,3 +141,36 @@ async def handle_pdf(phone, text):
         await send_document(phone, filename, content)
 
     return True
+
+
+async def send_business_plan_pdf(phone: str, plan: str) -> bool:
+    """Deliver the existing business plan to its originating chat."""
+
+    demo = phone.startswith(demo_ledger.PREFIX)
+
+    if demo != is_capturing():
+        return False
+
+    try:
+
+        content = await asyncio.to_thread(
+            business_plan_pdf,
+            plan,
+        )
+
+        await send_document(
+            phone,
+            "saathi-business-plan.pdf",
+            content,
+        )
+
+        return True
+
+    except Exception as exc:
+
+        logging.getLogger(__name__).warning(
+            "Business plan PDF delivery failed: %s",
+            type(exc).__name__,
+        )
+
+        return False
