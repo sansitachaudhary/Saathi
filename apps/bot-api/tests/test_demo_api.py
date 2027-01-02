@@ -142,3 +142,16 @@ def test_sale_during_the_plan_goes_to_the_ledger(demo, monkeypatch):
 ])
 def test_money_in(text, money):
     assert business_flow.money_in(text) == money
+
+
+def test_replies_follow_the_chosen_language(demo, client, monkeypatch):
+    async def in_language(texts, language):
+        return [f"{language}:{t}" for t in texts]
+    monkeypatch.setattr(ai, "in_language", in_language)
+    body = {"session_id": A, "message": "mentor chahiye"}
+    plain = client.post("/api/demo/message", json=body, headers=KEY).json()["replies"]
+    clear_state("demo:" + A)
+    english = client.post("/api/demo/message", json={**body, "language": "en"}, headers=KEY).json()["replies"]
+    clear_state("demo:" + A)
+    assert [r["text"] for r in english] == ["en:" + r["text"] for r in plain]
+    assert client.post("/api/demo/message", json={**body, "language": "xx"}, headers=KEY).status_code == 422

@@ -146,6 +146,15 @@ async def answer_question(text: str, history: str) -> str:
         return BUSY_REPLY
 
 
+async def in_language(texts: list[str], language: str) -> list[str]:
+    """Saathi's finished replies in the language she chose: "hi", "en" or "hinglish"."""
+    if not settings.use_real_ai:
+        return texts  # stub
+    from saathi_ai import in_language as gemini_in_language
+    return await gemini_in_language(texts, language, api_key=settings.gemini_api_key or None,
+                                    model=settings.gemini_model or None)
+
+
 async def make_business_plan(idea: str, place: str, money: str, skills: str) -> Optional[tuple[str, str]]:
     """The written start plan and tomorrow's task, or None if the AI is unavailable."""
     if not settings.use_real_ai:

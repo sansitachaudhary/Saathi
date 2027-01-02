@@ -5,7 +5,7 @@ The endpoint is off until DEMO_API_KEY is set.
 """
 import hmac
 import re
-from typing import Optional
+from typing import Literal, Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.schemas.messages import IncomingMessage
-from app.services.interfaces import DEMO_PREFIX
+from app.services import interfaces as ai
 from app.services.router import handle_message
 from app.whatsapp.client import capture_replies
 
@@ -31,6 +31,7 @@ router = APIRouter(prefix="/api/demo", tags=["Demo"], dependencies=[Depends(requ
 class DemoMessage(BaseModel):
     session_id: str = Field(pattern=r"^[A-Za-z0-9_-]{8,64}$")
     message: str = Field(max_length=500, pattern=r"\S")
+    language: Optional[Literal["hi", "en", "hinglish"]] = None  # none = as written
 
 
 class DemoReply(BaseModel):
@@ -48,14 +49,18 @@ async def demo_message(body: DemoMessage) -> DemoResponse:
     with capture_replies() as sent:
         await handle_message(IncomingMessage(
             # The prefix stops a visitor from passing a real founder's phone number.
-            wa_id=DEMO_PREFIX + body.session_id,
+            wa_id=ai.DEMO_PREFIX + body.session_id,
             message_id=f"demo-{uuid4()}",
             type="text",
             text=body.message.strip(),
         ))
+    sent = [m for m in sent if m.get("body")]
+    texts = [m["body"] for m in sent]
+    if body.language:
+        texts = await ai.in_language(texts, body.language)
     replies = [
         # *bold* is WhatsApp formatting; a web page would show the stars.
-        DemoReply(text=re.sub(r"\*([^*\n]+)\*", r"\1", m["body"]), buttons=m.get("buttons"))
-        for m in sent if m.get("body")
+        DemoReply(text=re.sub(r"\*([^*\n]+)\*", r"\1", text), buttons=m.get("buttons"))
+        for m, text in zip(sent, texts)
     ]
     return DemoResponse(success=bool(replies), replies=replies)
