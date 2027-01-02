@@ -8,7 +8,7 @@ cd apps\bot-api
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-copy .env.example .env
+copy ..\..\.env.example .env
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
