@@ -1,7 +1,10 @@
-
-# Source: Food Safety and Standards Authority of India
-# Revised turnover thresholds effective 01 April 2026
-# Business-specific requirements need peer verification.
+# Source: Food Safety and Standards Authority of India. All files are in data/sources/.
+# - fssai-2026-12-21.pdf: order of 13 March 2026, turnover limits from 1 April 2026
+# - fssai-2026-12-21-faq.pdf: FAQs of 27 March 2026, validity and street vendors
+# - fssai-2026-12-21-eligibility.pdf: FoSCoS table by kind of business, with fees
+#   (same text as the table on foscos.fssai.gov.in on 2 January 2027)
+# - fssai-2027-01-02-registration-documents.pdf: FoSCoS documents for registration
+# Line-by-line check: docs/scheme-verification.md
 
 id: fssai
 name: FSSAI Registration and Licensing
@@ -10,49 +13,44 @@ category: registration
 summary_simple: >
   Food businesses need the applicable FSSAI
   registration or licence to operate legally.
-  The required category depends on business
-  activities, turnover and other applicable criteria.
+  Most small food businesses need only registration.
+  Some kinds of business need a licence at any turnover.
 
 eligibility:
   - "Applicable to food business operators in India."
-  - "Registration: annual turnover up to Rs. 1.5 crore under the general turnover criteria."
-  - "State Licence: annual turnover above Rs. 1.5 crore and up to Rs. 50 crore under the general turnover criteria."
-  - "Central Licence: annual turnover above Rs. 50 crore under the general turnover criteria."
-  - "Special licensing criteria may apply depending on business activities."
-  - "Qualifying registered street food vendors may receive deemed registration under applicable rules."
+  - "Registration: annual turnover up to Rs. 1.5 crore, for most kinds of food business."
+  - "State Licence: annual turnover above Rs. 1.5 crore and up to Rs. 50 crore."
+  - "Central Licence: annual turnover above Rs. 50 crore."
+  - "Caterers and grain, cereal or pulse milling units need at least a State Licence at any turnover."
+  - "E-commerce, importers, exporters, proprietary foods and health supplements need a Central Licence at any turnover."
+  - "A business working in two or more states also needs a Central Licence for its head office."
+  - "Street food vendors registered under the Street Vendors Act, 2014 are deemed registered with FSSAI, but must follow the hygiene rules."
 
-# Indicative documents; exact requirements depend
-# on the business and registration category.
 documents_required:
-  - "Applicant identity proof."
-  - "Applicant photograph, where required."
-  - "Business address proof."
-  - "Details of food business activities."
-  - "Additional category-specific documents, where applicable."
+  - "For registration: photo."
+  - "For registration: government photo ID, such as Aadhaar, PAN or Voter ID."
+  - "For registration: proof of the business address, if it differs from the address on the photo ID."
+  - "For a State or Central Licence: more documents, depending on the kind of business. Check the list on the FoSCoS portal."
 
 benefits:
   - "Official food business registration or licence."
-  - "Unique FSSAI registration or licence number."
-  - "Compliance with applicable food business licensing requirements."
-  - "Perpetual validity subject to applicable conditions and continued compliance."
-  - "Supports consumer confidence in registered food businesses."
+  - "Registration fee: Rs. 100 per year. The fee is waived for hawkers."
+  - "No renewal needed: it stays valid unless suspended, cancelled or surrendered. The yearly fee still applies."
 
 steps:
   - "Visit the official FoSCoS portal at https://foscos.fssai.gov.in/."
-  - "Identify the applicable registration or licence category."
-  - "Select the relevant food business activity."
-  - "Complete the required application."
-  - "Provide the applicable supporting documents."
-  - "Pay the applicable fees."
-  - "Submit the application."
-  - "Track the application status."
-  - "Obtain the registration or licence after approval."
+  - "Check the eligibility table there for your kind of business."
+  - "Choose registration, State Licence or Central Licence accordingly."
+  - "Fill in the application and upload the required documents."
+  - "Pay the fee and submit the application."
+  - "Track the application status on the portal."
+  - "FoSCoS helpline: 1800112100, 9 AM to 6 PM."
 
 source:
-  url: "https://www.fssai.gov.in/"
-  accessed_on: "2026-12-21"
+  url: "https://foscos.fssai.gov.in/"
+  accessed_on: "2027-01-02"
   verified_by: null
-  proof_file: "data/sources/fssai-2026-12-21.pdf"
+  proof_file: "data/sources/fssai-2026-12-21-eligibility.pdf"
 
 status: draft
 last_reviewed: null

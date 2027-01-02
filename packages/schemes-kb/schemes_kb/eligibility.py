@@ -335,8 +335,17 @@ def check_fssai(
         status="potential_match",
         reasons=[
             f"Indicative turnover-based category: {category}.",
-            "Business-specific licensing criteria "
-            "must also be checked."
+            *([
+                "Caterers and grain, cereal or pulse mills need "
+                "at least a State Licence at any turnover."
+            ] if category == "Registration" else []),
+            *([
+                "E-commerce, importers, exporters, proprietary foods "
+                "and health supplements need a Central Licence "
+                "at any turnover."
+            ] if category != "Central Licence" else []),
+            "Check your kind of business in the eligibility "
+            "table on foscos.fssai.gov.in.",
         ],
     )
 

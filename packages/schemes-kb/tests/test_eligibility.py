@@ -193,6 +193,18 @@ def test_fssai_category(turnover, category):
     assert category in result.reasons[0]
 
 
+def test_fssai_warns_about_kinds_that_need_a_licence_at_any_turnover():
+    result = evaluate(
+        "fssai",
+        is_food_business=True,
+        annual_turnover=800000,
+    )
+
+    reasons = " ".join(result.reasons)
+    assert "Caterers" in reasons
+    assert "E-commerce" in reasons
+
+
 def test_fssai_non_food_business():
     result = evaluate(
         "fssai",
