@@ -1,6 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
+    app_env: str = "development"
     dry_run: bool = True
     mentor_demo_mode: bool = False
     whatsapp_token: str = ""

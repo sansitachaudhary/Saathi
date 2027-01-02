@@ -1,13 +1,35 @@
 
 import json
 from pathlib import Path
-
+import pytest
 from app.whatsapp.client import OUTBOX
 
 
 FIX = Path(__file__).parent / "fixtures"
 
+import pytest
 
+
+@pytest.fixture(autouse=True)
+def mock_whatsapp_inbox(monkeypatch):
+    from app.api import webhook
+
+    seen = set()
+
+    def fake_claim(message_id, wa_id, payload):
+        if message_id in seen:
+            return False
+        seen.add(message_id)
+        return True
+
+    monkeypatch.setattr(webhook, "claim_message", fake_claim)
+    monkeypatch.setattr(webhook, "mark_processed", lambda message_id: None)
+    monkeypatch.setattr(
+        webhook,
+        "mark_failed",
+        lambda message_id, error: None,
+    )
+    
 # Mock database insertion for webhook tests.
 async def fake_add_transaction(tx):
     return ("test-transaction-id", "test-business-id")

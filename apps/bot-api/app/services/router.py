@@ -74,7 +74,11 @@ def _remember(wa_id: str, who: str, text: str) -> None:
     ).append(f"{who}: {text[:1500]}")
 
 
-async def handle_message(msg: IncomingMessage) -> None:
+async def handle_message(
+    msg: IncomingMessage,
+    *,
+    raise_errors: bool = False,
+) -> None:
     """Entry point for incoming WhatsApp messages."""
 
     try:
@@ -101,10 +105,12 @@ async def handle_message(msg: IncomingMessage) -> None:
                 msg.wa_id,
                 FALLBACK_REPLY,
             )
-
         except Exception:
             log.exception("Failed to send fallback reply")
 
+        if raise_errors:
+            raise
+           
 
 async def _handle_text(msg: IncomingMessage) -> None:
     """Handle incoming text messages."""

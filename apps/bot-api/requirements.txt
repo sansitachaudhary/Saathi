@@ -1,3 +1,4 @@
+cat > apps/bot-api/requirements.txt <<'EOF'
 fastapi
 uvicorn[standard]
 httpx
@@ -9,3 +10,5 @@ psycopg[binary]
 psycopg-pool==3.3.4
 reportlab>=4.4,<6
 uharfbuzz>=0.39
+python-dotenv==1.2.1
+EOF
