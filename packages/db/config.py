@@ -1,12 +1,19 @@
-
 import os
-from dotenv import load_dotenv
-
-# Load environment variables from the root .env file
 from pathlib import Path
 
-ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(ROOT_ENV)
+from dotenv import load_dotenv
+
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+
+ROOT_ENV = ROOT_DIR / ".env"
+BOT_ENV = ROOT_DIR / "apps" / "bot-api" / ".env"
+
+# Load shared project configuration.
+load_dotenv(ROOT_ENV, override=False)
+
+# Load bot-specific configuration as a fallback.
+load_dotenv(BOT_ENV, override=False)
 
 
 class Settings:
