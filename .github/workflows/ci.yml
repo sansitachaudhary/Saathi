@@ -62,4 +62,4 @@ jobs:
         run: pip install -e ".[test]"
 
       - name: Run package tests
-        run: python -m pytest -v
+        run: python -m pytest
