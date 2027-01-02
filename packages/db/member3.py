@@ -244,7 +244,8 @@ def audit(conn):
 
     assigned = (
         "((mentor_id = auth.uid()) "
-        "AND (status <> 'withdrawn'::text))"
+        "AND (status <> 'withdrawn'::text) AND (EXISTS ( SELECT 1 "
+        "FROM mentors m WHERE ((m.user_id = auth.uid()) AND m.active))))"
     )
 
     def scoped(table):
@@ -273,6 +274,7 @@ def audit(conn):
         ),
         ("mentor_handoffs", "SELECT", owner, None),
         ("mentor_handoffs", "SELECT", assigned, None),
+        ("mentors", "SELECT", "(user_id = auth.uid())", None),
     ]
 
     tables = sorted({row[0] for row in expected})
@@ -425,6 +427,17 @@ def verify_access(conn, numbers):
             (number,),
         ).fetchone()
 
+        approved = conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM public.mentors "
+            "WHERE user_id = %s AND active)",
+            (uid,),
+        ).fetchone()[0]
+
+        own_mentor_rows = conn.execute(
+            "SELECT COUNT(*) FROM public.mentors WHERE user_id = %s",
+            (uid,),
+        ).fetchone()[0]
+
         counts = conn.execute(
             """
             SELECT
@@ -443,12 +456,13 @@ def verify_access(conn, numbers):
                     FROM public.mentor_handoffs
                     WHERE founder_id = %s
                        OR (
-                           mentor_id = %s
+                           %s
+                           AND mentor_id = %s
                            AND status <> 'withdrawn'
                        )
                 )
             """,
-            (bid, bid, uid, uid),
+            (bid, bid, uid, approved, uid),
         ).fetchone()
 
         with conn.transaction(force_rollback=True):
@@ -499,16 +513,22 @@ def verify_access(conn, numbers):
                         FROM public.mentor_handoffs
                         WHERE founder_id <> %s
                         AND (
-                            mentor_id IS DISTINCT FROM %s
+                            NOT %s
+                            OR mentor_id IS DISTINCT FROM %s
                             OR status = 'withdrawn'
                         )
                     )
                 """,
-                (bid, bid, uid, uid),
+                (bid, bid, uid, approved, uid),
             ).fetchone()
 
             require(
                 visible == (*counts, 0, 0, 0)
+                and conn.execute(
+                    "SELECT COUNT(*), COUNT(*) FILTER (WHERE user_id = %s) "
+                    "FROM public.mentors",
+                    (uid,),
+                ).fetchone() == (own_mentor_rows, own_mentor_rows)
                 and conn.execute(
                     "SELECT id FROM public.founders"
                 ).fetchall() == [(uid,)]
@@ -580,7 +600,7 @@ def main():
                 audit(conn)
 
                 print("===== DATABASE AUDIT PASSED =====")
-                print("All five table policies verified.")
+                print("All six table policies verified.")
                 print("Mentor schema and consent checks passed.")
                 return
 

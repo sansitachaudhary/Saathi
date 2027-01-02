@@ -10,7 +10,10 @@ from app.services import interfaces as ai
 from app.services import demo_ledger
 from app.services import mentor_requests
 
-from app.services.chat_pdf import handle_pdf
+from app.services.chat_pdf import (
+    handle_pdf,
+    send_business_plan_pdf,
+)
 from app.services.scheme_flow import handle_scheme_flow
 
 from app.services.mentor_flow import (
@@ -214,6 +217,11 @@ async def _handle_founder_words(
             )
 
             await send_text(
+                msg.wa_id,
+                business.plan,
+            )
+
+            await send_business_plan_pdf(
                 msg.wa_id,
                 business.plan,
             )

@@ -32,6 +32,7 @@ try:
             "transactions",
             "weekly_reports",
             "mentor_handoffs",
+            "mentors",
         ]
 
         for table in tables:

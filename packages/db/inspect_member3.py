@@ -9,6 +9,7 @@ TABLES = [
     "transactions",
     "weekly_reports",
     "mentor_handoffs",
+    "mentors",
 ]
 
 
