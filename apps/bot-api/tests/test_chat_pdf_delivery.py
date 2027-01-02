@@ -27,6 +27,11 @@ def test_weekly_pdf_webhook(client, monkeypatch):
         "",
     )
 
+    monkeypatch.setattr(
+        "app.api.webhook.claim_message",
+        lambda *args, **kwargs: True,
+    )
+
     def fake_report(phone):
         assert phone == "919999999999"
         return "weekly.pdf", b"%PDF-test"
@@ -57,6 +62,7 @@ def test_weekly_pdf_webhook(client, monkeypatch):
 
 def test_live_webhook_rejects_unsigned_requests(monkeypatch):
 
+    monkeypatch.setattr(settings, "app_env", "production")
     monkeypatch.setattr(settings, "dry_run", False)
     monkeypatch.setattr(settings, "whatsapp_app_secret", "")
 
