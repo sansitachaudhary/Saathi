@@ -118,3 +118,74 @@ async def send_buttons(to: str, body: str, titles: list[str]) -> dict:
         r = await client.post(url, json=data, headers=headers)
         r.raise_for_status()
         return r.json()
+
+
+async def send_document(
+    to: str,
+    filename: str,
+    content: bytes,
+) -> dict:
+
+    sent = _captured.get()
+
+    if sent is not None:
+        import base64
+
+        sent.append({
+            "body": "Your PDF is ready.",
+            "filename": filename,
+            "pdf_base64": base64.b64encode(content).decode("ascii"),
+        })
+
+        return {"captured": True}
+
+    if settings.dry_run:
+
+        OUTBOX.append({
+            "to": to,
+            "type": "document",
+            "filename": filename,
+            "size": len(content),
+        })
+
+        return {"dry_run": True}
+
+    headers = {
+        "Authorization": f"Bearer {settings.whatsapp_token}"
+    }
+
+    url = f"{BASE}/{settings.whatsapp_phone_number_id}"
+
+    async with httpx.AsyncClient(timeout=30) as client:
+
+        upload = await client.post(
+            f"{url}/media",
+            headers=headers,
+            files={
+                "file": (filename, content, "application/pdf")
+            },
+            data={
+                "messaging_product": "whatsapp",
+                "type": "application/pdf",
+            },
+        )
+
+        upload.raise_for_status()
+
+        response = await client.post(
+            f"{url}/messages",
+            headers=headers,
+            json={
+                "messaging_product": "whatsapp",
+                "to": to,
+                "type": "document",
+                "document": {
+                    "id": upload.json()["id"],
+                    "filename": filename,
+                },
+            },
+        )
+
+        response.raise_for_status()
+
+        return response.json()

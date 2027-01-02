@@ -7,3 +7,4 @@ pytest-asyncio
 -e ../../packages/schemes-kb
 psycopg[binary]
 psycopg-pool==3.3.4
+reportlab>=4.4,<6

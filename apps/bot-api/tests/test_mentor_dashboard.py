@@ -27,7 +27,6 @@ def mentor_login(monkeypatch):
     monkeypatch.setattr(settings, "supabase_url", "http://supabase.test")
     monkeypatch.setattr(settings, "supabase_anon_key", "anon")
     monkeypatch.setattr(api.assignments, "assign_waiting", lambda: None)
-    monkeypatch.setattr(requests, "_demo_requests", {})
 
     async def user_id(token):
         if token != "good-token":
@@ -170,13 +169,32 @@ async def test_saved_even_if_no_mentor_can_be_assigned(founder, monkeypatch):
         await say(text)
     assert "submit ho gayi" in await say("haan")
 
+def test_demo_visitors_cannot_access_real_mentor_requests(monkeypatch):
 
-def test_demo_visitors_see_only_their_own_request(monkeypatch):
-    """Visitors share one founder, so another visitor's request must not be looked up."""
-    @contextmanager
-    def no_database():
-        raise AssertionError("must not query")
-        yield
-    monkeypatch.setattr(requests, "get_connection", no_database)
-    requests._demo_requests["demo:first-visitor"] = str(HANDOFF)
-    assert requests.latest_request("demo:second-visitor") is None
+    def forbidden(*args, **kwargs):
+        pytest.fail("Public demo attempted to access real mentor data")
+
+    monkeypatch.setattr(requests, "lookup_founder", forbidden)
+    monkeypatch.setattr(requests, "get_connection", forbidden)
+    monkeypatch.setattr(requests, "create_handoff", forbidden)
+    monkeypatch.setattr(requests, "withdraw_handoff", forbidden)
+    monkeypatch.setattr(requests, "assign_waiting", forbidden)
+
+    for session in ("visitor_a", "visitor_b"):
+
+        wa_id = requests.DEMO_PREFIX + session
+
+        assert requests.find_founder(wa_id) is None
+        assert requests.latest_request(wa_id) is None
+        assert requests.open_request_reply(wa_id) is None
+
+        assert requests.handle_request_command(
+            wa_id, "mentor status"
+        ) is None
+
+        assert requests.handle_request_command(
+            wa_id, "mentor cancel"
+        ) is None
+
+        with pytest.raises(PermissionError):
+            requests.submit(wa_id, None)

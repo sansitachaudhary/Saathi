@@ -11,12 +11,16 @@ _pool_lock = Lock()
 
 
 def get_pool():
-    """Initialize the database connection pool when first needed."""
+    """Initialize the connection pool when first needed."""
+
     global _pool
 
     with _pool_lock:
+
         if _pool is None:
+
             if not settings.DATABASE_URL:
+
                 raise ValueError(
                     "DATABASE_URL is missing from .env"
                 )
@@ -29,27 +33,34 @@ def get_pool():
                 max_idle=300,
                 max_lifetime=1800,
                 kwargs={"connect_timeout": 10},
+                check=ConnectionPool.check_connection,
                 open=False,
             )
 
             pool.open()
+
             _pool = pool
 
         return _pool
 
 
 def get_connection():
-    """Borrow a reusable PostgreSQL connection from the pool."""
+    """Borrow a validated, reusable PostgreSQL connection."""
+
     return get_pool().connection()
 
 
 def close_pool():
-    """Close database connections during application shutdown."""
+    """Close database connections during shutdown."""
+
     global _pool
 
     with _pool_lock:
+
         if _pool is not None:
+
             _pool.close()
+
             _pool = None
 
 

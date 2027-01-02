@@ -20,3 +20,19 @@
 .form input { flex: 1; min-width: 0; padding: 12px; border: 0; border-radius: 22px; font-size: 16px; }
 .form button { padding: 0 20px; border: 0; border-radius: 22px; background: #214e3b; color: #fff; cursor: pointer; }
 .form button:disabled { opacity: .5; cursor: default; }
+
+.report {
+    padding: 10px;
+    background: #fff;
+    border: none;
+    color: #214e3b;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.theirs a {
+    display: inline-block;
+    padding: 8px 0;
+    color: #146044;
+    text-decoration: underline;
+}
