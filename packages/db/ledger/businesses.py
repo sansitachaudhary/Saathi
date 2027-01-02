@@ -1,4 +1,3 @@
-
 from packages.db.connection import get_connection
 
 
@@ -13,7 +12,7 @@ def get_founder_by_phone(phone_number):
                 FROM public.founders
                 WHERE phone_number = %s
                 """,
-                (phone_number,)
+                (phone_number,),
             )
             return cur.fetchone()
 
@@ -30,55 +29,67 @@ def get_founder_businesses(founder_id):
                 WHERE founder_id = %s
                 ORDER BY created_at ASC
                 """,
-                (founder_id,)
+                (founder_id,),
             )
             return cur.fetchall()
 
 
 def get_default_business(phone_number):
-    """
-    Find the founder and select their business automatically
-    when they have exactly one registered business.
+    """Retrieve the founder and businesses in one query."""
 
-    Returns:
-        {
-            "status": "selected",
-            "founder": founder,
-            "business": business
-        }
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    f.id,
+                    f.full_name,
+                    f.phone_number,
+                    b.id,
+                    b.business_name,
+                    b.business_type
+                FROM public.founders f
+                LEFT JOIN public.businesses b
+                    ON b.founder_id = f.id
+                WHERE f.phone_number = %s
+                ORDER BY b.created_at ASC
+                """,
+                (phone_number,),
+            )
 
-        or a status of "not_found", "no_business",
-        or "selection_required".
-    """
+            rows = cur.fetchall()
 
-    founder = get_founder_by_phone(phone_number)
-
-    if founder is None:
+    if not rows:
         return {
             "status": "not_found",
             "founder": None,
-            "business": None
+            "business": None,
         }
 
-    founder_id = founder[0]
-    businesses = get_founder_businesses(founder_id)
+    founder = tuple(rows[0][:3])
 
-    if len(businesses) == 0:
+    businesses = [
+        tuple(row[3:6])
+        for row in rows
+        if row[3] is not None
+    ]
+
+    if not businesses:
         return {
             "status": "no_business",
             "founder": founder,
-            "business": None
+            "business": None,
         }
 
     if len(businesses) > 1:
         return {
             "status": "selection_required",
             "founder": founder,
-            "businesses": businesses
+            "businesses": businesses,
         }
 
     return {
         "status": "selected",
         "founder": founder,
-        "business": businesses[0]
+        "business": businesses[0],
     }

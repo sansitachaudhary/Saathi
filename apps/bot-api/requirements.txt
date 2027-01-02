@@ -6,3 +6,4 @@ pytest
 pytest-asyncio
 -e ../../packages/schemes-kb
 psycopg[binary]
+psycopg-pool==3.3.4
