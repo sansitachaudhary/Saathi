@@ -768,31 +768,6 @@ select:focus-visible {
   }
 }
 
-.login-page {
-  max-width: 420px;
-  margin: 80px auto;
-  padding: 0 16px;
-}
-
-.login-form {
-  display: grid;
-  gap: 16px;
-  margin-top: 20px;
-}
-
-.login-form label {
-  display: grid;
-  gap: 6px;
-  font-size: 14px;
-}
-
-.login-form input {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font: inherit;
-}
-
 .logout-button {
   background: none;
   border: none;
