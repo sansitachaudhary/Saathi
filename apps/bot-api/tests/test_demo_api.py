@@ -333,3 +333,8 @@ def test_demo_expiry_clears_conversation_history(demo, monkeypatch):
     assert key not in router._history
     assert not demo_ledger.read(key, "pending")
 
+
+
+def test_set_replies_are_readable_hindi():
+    for reply in (ai.UNCLEAR_REPLY, ai.BUSY_REPLY, ai.TELL_ME_REPLY):
+        assert "\u0900" <= reply[0] <= "\u097f"
